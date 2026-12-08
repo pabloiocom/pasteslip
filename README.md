@@ -86,6 +86,10 @@ osascript -e 'tell application "PasteSlip" to quit'
 rm -rf /Applications/PasteSlip.app ~/Library/Application\ Support/PasteSlip
 ```
 
+## Acknowledgments
+
+PasteSlip's default shortcuts (`⇧⌘C`, `⇧⌘1–9`, `⇧⌘letter`) and non-activating menu workflow were inspired by [Maccy](https://github.com/p0deje/Maccy). PasteSlip is a clean-room, zero-dependency AppKit implementation built around a fixed bottom pinned strip, off-main-thread hover previews for images and animated GIFs, and readable local JSON + PNG storage.
+
 ## License
 
 PasteSlip is licensed under the **GNU General Public License v3.0 only** (`GPL-3.0-only`). See [`LICENSE`](LICENSE) for the full text.
