@@ -1,0 +1,41 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Info.plist
+        run: plutil -lint Resources/Info.plist
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build universal app bundle
+        run: ./build.sh --universal --bundle-only
+
+      - name: Verify universal architectures
+        run: |
+          ARCHS="$(lipo -archs .build/PasteSlip.app/Contents/MacOS/PasteSlip)"
+          echo "Built architectures: $ARCHS"
+          echo "$ARCHS" | grep -q "arm64"
+          echo "$ARCHS" | grep -q "x86_64"
+
+      - name: Package CI bundle
+        run: ditto -c -k --sequesterRsrc --keepParent .build/PasteSlip.app PasteSlip-macos-universal.zip
+
+      - name: Upload CI build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PasteSlip-macos-universal
+          path: PasteSlip-macos-universal.zip
+          retention-days: 14

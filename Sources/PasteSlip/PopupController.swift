@@ -1,0 +1,1046 @@
+import AppKit
+import PasteSlipCore
+
+/// The borderless, non-activating dropdown panel.
+/// Non-activating is the trick: the app you were in keeps focus, so ⌘V lands
+/// where you expect.
+final class ClipPanel: NSPanel {
+    weak var popup: PopupController?
+
+    override var canBecomeKey: Bool { true }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // Caps Lock (and numpad/function flags) ride along on every key event;
+        // exact comparisons must not see them or all shortcuts go dead.
+        let flags = event.modifierFlags
+            .intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .numericPad, .function])
+        let chars = event.charactersIgnoringModifiers?.lowercased() ?? ""
+
+        // ⌘1–9 and ⇧⌘1–9 → quick paste. Digits come
+        // from key codes because shift changes the character.
+        if flags == [.command] || flags == [.command, .shift] {
+            if let digit = Self.digit(for: event.keyCode) {
+                popup?.choose(quickIndex: digit - 1)
+                return true
+            }
+        }
+
+        if flags == [.command, .shift], chars.count == 1, chars >= "a", chars <= "z" {
+            if popup?.choosePinned(letter: chars) == true { return true }
+        }
+
+        if flags == [.command] {
+            switch chars {
+            case "p":
+                popup?.togglePinSelected()
+                return true
+            case ",":
+                popup?.openPreferences()
+                return true
+            case "q":
+                NSApp.terminate(nil)
+                return true
+            default:
+                break
+            }
+            if event.keyCode == 51 { // ⌘⌫
+                popup?.deleteSelected()
+                return true
+            }
+        }
+
+        if flags == [.command, .shift, .option], event.keyCode == 51 { // ⌥⇧⌘⌫
+            popup?.confirmClearAll()
+            return true
+        }
+
+        return super.performKeyEquivalent(with: event)
+    }
+
+    private static func digit(for keyCode: UInt16) -> Int? {
+        switch keyCode {
+        case 18, 83: return 1
+        case 19, 84: return 2
+        case 20, 85: return 3
+        case 21, 86: return 4
+        case 23, 87: return 5
+        case 22, 88: return 6
+        case 26, 89: return 7
+        case 28, 91: return 8
+        case 25, 92: return 9
+        default: return nil
+        }
+    }
+}
+
+/// Table view whose selection follows the mouse, like a real menu.
+final class HoverTableView: NSTableView {
+    /// Focus must stay on the search field at all times — a stray click (e.g.
+    /// on a separator) must not steal typing/Return/Escape handling.
+    override var acceptsFirstResponder: Bool { false }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        addTrackingArea(NSTrackingArea(
+            rect: .zero,
+            options: [.mouseMoved, .activeAlways, .inVisibleRect],
+            owner: self
+        ))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func mouseMoved(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let hovered = row(at: point)
+        guard hovered >= 0, hovered != selectedRow else { return }
+        if delegate?.tableView?(self, shouldSelectRow: hovered) ?? true {
+            selectRowIndexes([hovered], byExtendingSelection: false)
+        }
+    }
+}
+
+final class MenuRowCell: NSTableCellView {
+    static let identifier = NSUserInterfaceItemIdentifier("MenuRowCell")
+
+    let titleLabel = NSTextField(labelWithString: "")
+    let thumbView = NSImageView()
+    let shortcutLabel = NSTextField(labelWithString: "")
+    private let stack = NSStackView()
+    private var thumbWidth: NSLayoutConstraint!
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+
+        thumbView.imageScaling = .scaleProportionallyDown
+        thumbView.imageAlignment = .alignLeft
+        thumbView.wantsLayer = true
+        thumbView.layer?.cornerRadius = 3
+        thumbView.layer?.masksToBounds = true
+        thumbWidth = thumbView.widthAnchor.constraint(equalToConstant: 140)
+        thumbWidth.isActive = true
+        thumbView.heightAnchor.constraint(equalToConstant: 48).isActive = true
+
+        titleLabel.font = .systemFont(ofSize: 13)
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.maximumNumberOfLines = 1
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        shortcutLabel.font = .systemFont(ofSize: 13)
+        shortcutLabel.textColor = .secondaryLabelColor
+        shortcutLabel.alignment = .right
+        shortcutLabel.setContentHuggingPriority(.required, for: .horizontal)
+        shortcutLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        stack.orientation = .horizontal
+        stack.spacing = 8
+        stack.alignment = .centerY
+        stack.detachesHiddenViews = true
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        [thumbView, titleLabel, shortcutLabel].forEach { stack.addArrangedSubview($0) }
+
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func configure(title: String, shortcut: String?, thumbnail: NSImage?,
+                   toolTipText: String? = nil, titleColor: NSColor = .labelColor) {
+        titleLabel.stringValue = title
+        titleLabel.textColor = titleColor
+        titleLabel.isHidden = thumbnail != nil
+        thumbView.image = thumbnail
+        thumbView.isHidden = thumbnail == nil
+        if let thumbnail {
+            let aspect = thumbnail.size.height > 0 ? thumbnail.size.width / thumbnail.size.height : 1
+            thumbWidth.constant = min(140, max(24, 48 * aspect))
+        }
+        shortcutLabel.stringValue = shortcut ?? ""
+        toolTip = toolTipText
+    }
+}
+
+final class SeparatorCell: NSView {
+    static let identifier = NSUserInterfaceItemIdentifier("SeparatorCell")
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        let line = NSBox()
+        line.boxType = .separator
+        line.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(line)
+        NSLayoutConstraint.activate([
+            line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            line.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            line.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+}
+
+final class PopupController: NSObject {
+    private enum FooterAction {
+        case clearAll, preferences, about, quit
+
+        var title: String {
+            switch self {
+            case .clearAll: return "Clear all"
+            case .preferences: return "Preferences…"
+            case .about: return "About"
+            case .quit: return "Quit"
+            }
+        }
+
+        var shortcut: String? {
+            switch self {
+            case .clearAll: return "⌥⇧⌘ ⌫"
+            case .preferences: return "⌘ ,"
+            case .about: return nil
+            case .quit: return "⌘ Q"
+            }
+        }
+    }
+
+    private enum Row {
+        case item(ClipItem, quickIndex: Int?)
+        case empty(String)
+        case separator
+        case action(FooterAction)
+    }
+
+    /// The popup is two lists: scrolling history on top, pins fixed in the
+    /// bottom third. Selection is single and walks across both.
+    private enum Pane {
+        case history, pins
+    }
+
+    private let store: HistoryStore
+    private let paster: Paster
+    private let preferences: PreferencesWindowController
+
+    private let panel: ClipPanel
+    private let effect = NSVisualEffectView()
+    private let titleLabel = NSTextField(labelWithString: "PasteSlip")
+    private let searchField = NSSearchField()
+    private let tableView = HoverTableView()
+    private let scrollView = NSScrollView()
+
+    private let pinContainer = NSView()
+    private let pinCaption = NSTextField(labelWithString: "")
+    private let pinDivider = NSBox()
+    private let pinTableView = HoverTableView()
+    private let pinScrollView = NSScrollView()
+    private var pinHeightConstraint: NSLayoutConstraint!
+
+    private let previewPanel = ImagePreviewPanel()
+    private var previewToken: UUID?
+
+    private var historyRows: [Row] = []
+    private var pinRows: [Row] = []
+    private var activePane: Pane = .history
+    private var isSyncingSelection = false
+    private var imageCache: [UUID: NSImage] = [:]
+    private var previousApp: NSRunningApplication?
+    private var lastHiddenAt = Date.distantPast
+
+    /// Set by StatusItemController so the hotkey can also drop from the icon.
+    weak var statusButton: NSStatusBarButton?
+
+    private let panelWidth: CGFloat = 420
+    private let headerHeight: CGFloat = 46
+    /// The "PINNED" divider row above the pinned strip.
+    private let pinHeaderHeight: CGFloat = 22
+    /// Padding below the list — the only chrome under the panes.
+    private let bottomInset: CGFloat = 8
+    private let standardRowHeight: CGFloat = 28
+
+    init(store: HistoryStore, paster: Paster, preferences: PreferencesWindowController) {
+        self.store = store
+        self.paster = paster
+        self.preferences = preferences
+        self.panel = ClipPanel(
+            contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: 400),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
+        super.init()
+        panel.popup = self
+        buildUI()
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    var isVisible: Bool { panel.isVisible }
+
+    // MARK: - UI construction
+
+    private func buildUI() {
+        panel.isFloatingPanel = true
+        panel.level = .popUpMenu
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.hidesOnDeactivate = false
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = true
+        panel.becomesKeyOnlyIfNeeded = false
+        panel.animationBehavior = .utilityWindow
+        panel.acceptsMouseMovedEvents = true
+        panel.delegate = self
+
+        effect.material = .menu
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.cornerRadius = 12
+        effect.layer?.masksToBounds = true
+        panel.contentView = effect
+
+        titleLabel.font = .systemFont(ofSize: 14)
+        titleLabel.textColor = .labelColor
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        titleLabel.setContentHuggingPriority(.required, for: .horizontal)
+
+        searchField.placeholderString = "type to search…"
+        searchField.font = .systemFont(ofSize: 14)
+        searchField.focusRingType = .none
+        searchField.delegate = self
+        searchField.translatesAutoresizingMaskIntoConstraints = false
+
+        configure(table: tableView, in: scrollView)
+        configure(table: pinTableView, in: pinScrollView)
+
+        // The pinned strip: a hairline labelled PINNED, then the pins.
+        pinContainer.translatesAutoresizingMaskIntoConstraints = false
+        pinCaption.attributedStringValue = NSAttributedString(
+            string: "PINNED",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 9, weight: .semibold),
+                .foregroundColor: NSColor.tertiaryLabelColor,
+                .kern: 0.8,
+            ]
+        )
+        pinCaption.translatesAutoresizingMaskIntoConstraints = false
+        pinDivider.boxType = .separator
+        pinDivider.translatesAutoresizingMaskIntoConstraints = false
+
+        pinContainer.addSubview(pinCaption)
+        pinContainer.addSubview(pinDivider)
+        pinContainer.addSubview(pinScrollView)
+
+        effect.addSubview(titleLabel)
+        effect.addSubview(searchField)
+        effect.addSubview(scrollView)
+        effect.addSubview(pinContainer)
+
+        pinHeightConstraint = pinContainer.heightAnchor.constraint(equalToConstant: 0)
+
+        // With nothing pinned the strip collapses to zero; the header inset
+        // has to yield rather than demand a negative-height scroll view.
+        let pinScrollTop = pinScrollView.topAnchor.constraint(
+            equalTo: pinContainer.topAnchor, constant: pinHeaderHeight
+        )
+        pinScrollTop.priority = .defaultHigh
+
+        NSLayoutConstraint.activate([
+            titleLabel.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 14),
+            titleLabel.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
+
+            searchField.topAnchor.constraint(equalTo: effect.topAnchor, constant: 10),
+            searchField.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 10),
+            searchField.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -12),
+            searchField.heightAnchor.constraint(equalToConstant: 28),
+
+            scrollView.topAnchor.constraint(equalTo: effect.topAnchor, constant: headerHeight),
+            scrollView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: pinContainer.topAnchor),
+
+            pinContainer.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
+            pinContainer.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+            pinContainer.bottomAnchor.constraint(equalTo: effect.bottomAnchor, constant: -bottomInset),
+            pinHeightConstraint,
+
+            pinCaption.leadingAnchor.constraint(equalTo: pinContainer.leadingAnchor, constant: 14),
+            pinCaption.topAnchor.constraint(equalTo: pinContainer.topAnchor, constant: 7),
+
+            pinDivider.leadingAnchor.constraint(equalTo: pinCaption.trailingAnchor, constant: 8),
+            pinDivider.trailingAnchor.constraint(equalTo: pinContainer.trailingAnchor, constant: -12),
+            pinDivider.centerYAnchor.constraint(equalTo: pinCaption.centerYAnchor),
+
+            pinScrollTop,
+            pinScrollView.topAnchor.constraint(greaterThanOrEqualTo: pinContainer.topAnchor),
+            pinScrollView.leadingAnchor.constraint(equalTo: pinContainer.leadingAnchor),
+            pinScrollView.trailingAnchor.constraint(equalTo: pinContainer.trailingAnchor),
+            pinScrollView.bottomAnchor.constraint(equalTo: pinContainer.bottomAnchor),
+        ])
+
+        // A scrolled row moves under the preview; the preview follows it.
+        for pane in [scrollView, pinScrollView] {
+            pane.contentView.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(paneScrolled),
+                name: NSView.boundsDidChangeNotification, object: pane.contentView
+            )
+        }
+    }
+
+    private func configure(table: HoverTableView, in scroll: NSScrollView) {
+        table.headerView = nil
+        table.rowSizeStyle = .custom
+        table.intercellSpacing = NSSize(width: 0, height: 0)
+        table.backgroundColor = .clear
+        table.allowsMultipleSelection = false
+        table.style = .inset
+        table.target = self
+        table.action = #selector(rowClicked(_:))
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("main"))
+        column.resizingMask = .autoresizingMask
+        table.addTableColumn(column)
+        table.delegate = self
+        table.dataSource = self
+
+        scroll.documentView = table
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    // MARK: - Rows
+
+    private func rebuildRows(query: String) {
+        let results = store.search(query)
+        let unpinned = results.filter { !$0.pinned }
+        let pinned = results.filter { $0.pinned }
+
+        var history: [Row] = unpinned.enumerated().map { offset, item in
+            .item(item, quickIndex: offset < 9 ? offset : nil)
+        }
+        if history.isEmpty, pinned.isEmpty {
+            history.append(.empty(store.items.isEmpty ? "Copy something to get started" : "No matches"))
+        }
+        if !history.isEmpty { history.append(.separator) }
+        history += [.action(.clearAll), .action(.preferences), .action(.about), .action(.quit)]
+
+        historyRows = history
+        pinRows = pinned.map { .item($0, quickIndex: nil) }
+
+        tableView.reloadData()
+        pinTableView.reloadData()
+    }
+
+    private func height(of row: Row) -> CGFloat {
+        switch row {
+        case .item(let item, _): return item.kind == .image ? 56 : standardRowHeight
+        case .empty: return 36
+        case .separator: return 11
+        case .action: return standardRowHeight
+        }
+    }
+
+    /// Row heights alone under-measure a pane: NSTableView's `.inset` style
+    /// pads above the first row and below the last, and a pane sized without
+    /// that padding clips its final row. The live table is asked too, so a
+    /// future macOS changing the padding cannot silently cut a row off.
+    private static let insetTablePadding: CGFloat = 20
+
+    private func contentHeight(of paneRows: [Row], in table: NSTableView) -> CGFloat {
+        let rows = paneRows.reduce(0) { $0 + height(of: $1) }
+        guard rows > 0 else { return 0 }
+        table.layoutSubtreeIfNeeded()
+        return max(rows + Self.insetTablePadding, table.frame.height)
+    }
+
+    /// Sizes both panes for `screen` and applies the pinned strip's height.
+    @discardableResult
+    private func applyPanes(on screen: NSScreen?) -> PopupLayout.Panes {
+        let cap = (screen?.visibleFrame.height ?? 800) * 0.85
+        let panes = PopupLayout.panes(
+            historyContent: contentHeight(of: historyRows, in: tableView),
+            pinContent: contentHeight(of: pinRows, in: pinTableView),
+            headerHeight: headerHeight,
+            dividerHeight: pinHeaderHeight,
+            chrome: bottomInset,
+            minRow: standardRowHeight,
+            maxPanelHeight: cap
+        )
+        pinContainer.isHidden = panes.pinHeight <= 0
+        pinHeightConstraint.constant = panes.pinHeight
+        return panes
+    }
+
+    // MARK: - Show / hide
+
+    func toggle(under button: NSStatusBarButton?) {
+        if panel.isVisible {
+            hide()
+        } else {
+            // A click on the status item first resigns key (which hides us),
+            // then fires the button action — without this guard the panel
+            // would instantly reopen.
+            guard Date().timeIntervalSince(lastHiddenAt) > 0.25 else { return }
+            show(under: button ?? statusButton)
+        }
+    }
+
+    func show(under button: NSStatusBarButton?) {
+        previousApp = NSWorkspace.shared.frontmostApplication
+        searchField.stringValue = ""
+        rebuildRows(query: "")
+        selectFirstItemRow()
+
+        // One target screen for everything — height cap, anchor, and clamps —
+        // or multi-monitor setups get a panel sized for one screen and placed
+        // on another.
+        let targetScreen: NSScreen?
+        if let button, let buttonScreen = button.window?.screen {
+            targetScreen = buttonScreen
+        } else {
+            targetScreen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+                ?? NSScreen.main
+        }
+        let visible = targetScreen?.visibleFrame ?? .zero
+        let height = applyPanes(on: targetScreen).panelHeight
+
+        // A status item macOS has not placed yet — or has hidden because the
+        // menu bar is full — reports an off-screen frame. Anchoring to that
+        // drops the popup in a corner, so fall back to the screen placement.
+        let anchor: NSRect? = {
+            guard let frame = button?.window?.frame,
+                  let screenFrame = targetScreen?.frame,
+                  screenFrame.intersects(frame)
+            else { return nil }
+            return frame
+        }()
+
+        var origin: NSPoint
+        if let anchor {
+            origin = NSPoint(x: anchor.minX, y: anchor.minY - height - 5)
+        } else {
+            origin = NSPoint(
+                x: visible.midX - panelWidth / 2,
+                y: visible.maxY - height - 8
+            )
+        }
+        origin.x = min(max(origin.x, visible.minX + 8), visible.maxX - panelWidth - 8)
+        origin.y = min(max(origin.y, visible.minY + 8), visible.maxY - height)
+
+        panel.setFrame(NSRect(x: origin.x, y: origin.y, width: panelWidth, height: height), display: true)
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(searchField)
+        updatePreview()
+    }
+
+    /// `stampReopenGuard` is set only when the hide came from losing key
+    /// status (click-away, status-item click) — that is the one case where a
+    /// follow-up toggle() must not instantly reopen. Explicit hides (Esc,
+    /// choosing an item, hotkey toggle) leave reopening free.
+    func hide(stampReopenGuard: Bool = false) {
+        guard panel.isVisible else { return }
+        if stampReopenGuard { lastHiddenAt = Date() }
+        previewPanel.hide()
+        previewToken = nil
+        panel.orderOut(nil)
+        imageCache.removeAll()
+    }
+
+    /// Called on background clipboard captures: refresh, but keep the user's
+    /// selection where it was instead of yanking it back to the top.
+    func reloadIfVisible() {
+        guard panel.isVisible else { return }
+        let keepID = selectedItem?.id
+        refilter(searchField.stringValue, keeping: keepID)
+    }
+
+    // MARK: - Data
+
+    private func refilter(_ query: String, keeping id: UUID? = nil) {
+        rebuildRows(query: query)
+        if let id, let found = locate(id) {
+            select(pane: found.pane, row: found.row)
+        } else {
+            selectFirstItemRow()
+        }
+
+        // Menus grow and shrink with their content; keep the top edge fixed.
+        let panes = applyPanes(on: panel.screen)
+        if panel.isVisible {
+            var frame = panel.frame
+            frame.origin.y += frame.height - panes.panelHeight
+            frame.size.height = panes.panelHeight
+            if let vis = panel.screen?.visibleFrame {
+                frame.origin.y = min(max(frame.origin.y, vis.minY + 8), vis.maxY - panes.panelHeight)
+            }
+            panel.setFrame(frame, display: true)
+        }
+        updatePreview()
+    }
+
+    private func rows(in pane: Pane) -> [Row] {
+        pane == .history ? historyRows : pinRows
+    }
+
+    private func table(for pane: Pane) -> HoverTableView {
+        pane == .history ? tableView : pinTableView
+    }
+
+    private func scroll(for pane: Pane) -> NSScrollView {
+        pane == .history ? scrollView : pinScrollView
+    }
+
+    private func locate(_ id: UUID) -> (pane: Pane, row: Int)? {
+        for pane in [Pane.history, .pins] {
+            if let row = rows(in: pane).firstIndex(where: {
+                if case .item(let item, _) = $0 { return item.id == id } else { return false }
+            }) {
+                return (pane, row)
+            }
+        }
+        return nil
+    }
+
+    /// One selection across two tables: selecting here always clears there.
+    private func select(pane: Pane, row: Int) {
+        isSyncingSelection = true
+        defer { isSyncingSelection = false }
+        activePane = pane
+        let other = table(for: pane == .history ? .pins : .history)
+        other.deselectAll(nil)
+        let target = table(for: pane)
+        target.selectRowIndexes([row], byExtendingSelection: false)
+        target.scrollRowToVisible(row)
+    }
+
+    private func clearSelection() {
+        isSyncingSelection = true
+        defer { isSyncingSelection = false }
+        tableView.deselectAll(nil)
+        pinTableView.deselectAll(nil)
+        activePane = .history
+    }
+
+    /// Default selection lands on the first ITEM only — history first, then
+    /// pins. With zero matching items nothing is selected: Enter must never
+    /// default onto "Clear all".
+    private func selectFirstItemRow() {
+        for pane in [Pane.history, .pins] {
+            if let first = rows(in: pane).firstIndex(where: {
+                if case .item = $0 { return true } else { return false }
+            }) {
+                select(pane: pane, row: first)
+                return
+            }
+        }
+        clearSelection()
+    }
+
+    private var selectedRowContent: Row? {
+        let row = table(for: activePane).selectedRow
+        let paneRows = rows(in: activePane)
+        guard row >= 0, row < paneRows.count else { return nil }
+        return paneRows[row]
+    }
+
+    private var selectedItem: ClipItem? {
+        if case .item(let item, _)? = selectedRowContent { return item }
+        return nil
+    }
+
+    // MARK: - Actions
+
+    @objc private func rowClicked(_ sender: Any?) {
+        guard let clicked = sender as? NSTableView else { return }
+        let clickedPane: Pane = clicked === pinTableView ? .pins : .history
+        let row = clicked.clickedRow
+        let paneRows = rows(in: clickedPane)
+        guard row >= 0, row < paneRows.count else { return }
+        activate(row: paneRows[row])
+    }
+
+    func chooseSelected() {
+        guard let row = selectedRowContent else { return }
+        activate(row: row)
+    }
+
+    private func activate(row: Row) {
+        switch row {
+        case .item(let item, _):
+            choose(item: item)
+        case .separator, .empty:
+            break
+        case .action(.clearAll):
+            confirmClearAll()
+        case .action(.preferences):
+            openPreferences()
+        case .action(.about):
+            hide()
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.orderFrontStandardAboutPanel(nil)
+        case .action(.quit):
+            NSApp.terminate(nil)
+        }
+    }
+
+    func choose(quickIndex: Int) {
+        for row in historyRows {
+            if case .item(let item, let qi) = row, qi == quickIndex {
+                choose(item: item)
+                return
+            }
+        }
+    }
+
+    /// Returns true when a pinned item carries that shortcut letter.
+    @discardableResult
+    func choosePinned(letter: String) -> Bool {
+        guard let item = store.item(withShortcutLetter: letter) else { return false }
+        choose(item: item)
+        return true
+    }
+
+    private func choose(item: ClipItem) {
+        hide()
+        paster.paste(item, from: store, previousApp: previousApp)
+        store.touch(item.id)
+    }
+
+    func togglePinSelected() {
+        guard let item = selectedItem else { return }
+        store.togglePin(item.id)
+        // The item just crossed panes; follow it there.
+        refilter(searchField.stringValue, keeping: item.id)
+    }
+
+    func deleteSelected() {
+        let pane = activePane
+        let previousRow = table(for: pane).selectedRow
+        guard let item = selectedItem else { return }
+        store.delete(item.id)
+        imageCache[item.id] = nil
+        rebuildRows(query: searchField.stringValue)
+
+        // Land on the neighbour that took its place, in the same pane if it
+        // still has items — otherwise fall back to the first item anywhere.
+        let itemRows = rows(in: pane).indices.filter {
+            if case .item = rows(in: pane)[$0] { return true } else { return false }
+        }
+        if let target = itemRows.last(where: { $0 <= previousRow }) ?? itemRows.first {
+            select(pane: pane, row: target)
+        } else {
+            selectFirstItemRow()
+        }
+
+        let panes = applyPanes(on: panel.screen)
+        if panel.isVisible {
+            var frame = panel.frame
+            frame.origin.y += frame.height - panes.panelHeight
+            frame.size.height = panes.panelHeight
+            panel.setFrame(frame, display: true)
+        }
+        updatePreview()
+    }
+
+    func openPreferences() {
+        hide()
+        preferences.show()
+    }
+
+    func confirmClearAll() {
+        hide()
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Clear all clipboard history?"
+        alert.informativeText = "This deletes every item, including pinned ones. This cannot be undone."
+        alert.alertStyle = .warning
+        // Cancel is the default (Return); the destructive action needs intent.
+        alert.addButton(withTitle: "Cancel")
+        let clearButton = alert.addButton(withTitle: "Clear All")
+        clearButton.hasDestructiveAction = true
+        if alert.runModal() == .alertSecondButtonReturn {
+            store.clearAll()
+        }
+    }
+
+    /// ↑/↓ walk one list: history rows first, then the pinned strip, wrapping.
+    private func moveSelection(by delta: Int) {
+        var selectable: [(pane: Pane, row: Int)] = []
+        for pane in [Pane.history, .pins] {
+            let paneRows = rows(in: pane)
+            selectable += paneRows.indices
+                .filter { isSelectable(paneRows[$0]) }
+                .map { (pane, $0) }
+        }
+        guard !selectable.isEmpty else { return }
+
+        let current = table(for: activePane).selectedRow
+        let position = selectable.firstIndex { $0.pane == activePane && $0.row == current } ?? -1
+        var next = position + delta
+        if next < 0 { next = selectable.count - 1 }
+        if next >= selectable.count { next = 0 }
+        let target = selectable[next]
+        select(pane: target.pane, row: target.row)
+        updatePreview()
+    }
+
+    private func isSelectable(_ row: Row) -> Bool {
+        switch row {
+        case .item, .action: return true
+        case .separator, .empty: return false
+        }
+    }
+
+    // MARK: - Images
+
+    private func cachedImage(for id: UUID, url: URL) -> NSImage? {
+        if let cached = imageCache[id] { return cached }
+        guard let image = NSImage(contentsOf: url) else { return nil }
+        cache(image, for: id)
+        return image
+    }
+
+    private func cache(_ image: NSImage, for id: UUID) {
+        if imageCache.count > 60 { imageCache.removeAll() }
+        imageCache[id] = image
+    }
+
+    private func thumbnail(for item: ClipItem) -> NSImage? {
+        guard item.kind == .image, let url = store.imageURL(for: item) else { return nil }
+        return cachedImage(for: item.id, url: url)
+    }
+
+    private func previewURL(for item: ClipItem) -> URL? {
+        switch item.kind {
+        case .image: return store.imageURL(for: item)
+        case .file: return item.previewableFilePath.map { URL(fileURLWithPath: $0) }
+        case .text: return nil
+        }
+    }
+
+    /// Hovering (or arrowing onto) an image row opens the preview beside the
+    /// popup. Decoding happens off the main thread so a 20 MB screenshot never
+    /// stutters the list; a stale load is dropped when the selection moved on.
+    private func updatePreview() {
+        guard Settings.previewImagesOnHover, panel.isVisible,
+              let item = selectedItem, item.hasVisualPreview,
+              let url = previewURL(for: item)
+        else {
+            previewToken = nil
+            previewPanel.hide()
+            return
+        }
+
+        let key = item.id
+        previewToken = key
+
+        if let cached = imageCache[key] {
+            showPreview(cached, for: item)
+            return
+        }
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let image = NSImage(contentsOf: url)
+            DispatchQueue.main.async {
+                guard let self, let image, self.previewToken == key, self.panel.isVisible else { return }
+                self.cache(image, for: key)
+                self.showPreview(image, for: item)
+            }
+        }
+    }
+
+    private func showPreview(_ image: NSImage, for item: ClipItem) {
+        guard let anchor = selectedRowScreenRect() else {
+            previewPanel.hide()
+            return
+        }
+        previewPanel.show(
+            image: image,
+            caption: caption(for: item, image: image),
+            key: item.id,
+            anchor: anchor,
+            popup: panel.frame,
+            screen: panel.screen
+        )
+    }
+
+    private func caption(for item: ClipItem, image: NSImage) -> String {
+        switch item.kind {
+        case .image:
+            return ClipItem.previewCaption(title: item.label ?? "Image",
+                                           bytes: item.byteSize,
+                                           sourceApp: item.sourceApp)
+        case .file:
+            let path = item.previewableFilePath ?? item.text
+            let name = (path as NSString).lastPathComponent
+            let pixels = "\(Int(image.size.width.rounded()))×\(Int(image.size.height.rounded()))"
+            let bytes = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int
+            return ClipItem.previewCaption(title: "\(name)  ·  \(pixels)",
+                                           bytes: bytes,
+                                           sourceApp: item.sourceApp)
+        case .text:
+            return ""
+        }
+    }
+
+    /// The selected row in screen coordinates, or nil when it is scrolled out
+    /// of its pane (the preview has nothing to point at then).
+    private func selectedRowScreenRect() -> NSRect? {
+        let paneTable = table(for: activePane)
+        let row = paneTable.selectedRow
+        guard row >= 0 else { return nil }
+        effect.layoutSubtreeIfNeeded()
+        let rowRect = paneTable.rect(ofRow: row)
+        let visible = scroll(for: activePane).documentVisibleRect
+        guard rowRect.intersects(visible) else { return nil }
+        let inWindow = paneTable.convert(rowRect.intersection(visible), to: nil)
+        return panel.convertToScreen(inWindow)
+    }
+
+    @objc private func paneScrolled() {
+        guard previewPanel.isVisible else { return }
+        guard let anchor = selectedRowScreenRect() else {
+            previewPanel.hide()
+            return
+        }
+        previewPanel.reposition(anchor: anchor, popup: panel.frame, screen: panel.screen)
+    }
+}
+
+// MARK: - Table view
+
+extension PopupController: NSTableViewDataSource, NSTableViewDelegate {
+    private func pane(of tableView: NSTableView) -> Pane {
+        tableView === pinTableView ? .pins : .history
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        rows(in: pane(of: tableView)).count
+    }
+
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        let paneRows = rows(in: pane(of: tableView))
+        guard row < paneRows.count else { return standardRowHeight }
+        return height(of: paneRows[row])
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        let paneRows = rows(in: pane(of: tableView))
+        guard row < paneRows.count else { return false }
+        return isSelectable(paneRows[row])
+    }
+
+    /// Hover and clicks land in one table at a time; the other must let go so
+    /// there is never more than one highlighted row on screen.
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        guard !isSyncingSelection,
+              let changed = notification.object as? NSTableView,
+              changed.selectedRow >= 0
+        else { return }
+
+        isSyncingSelection = true
+        activePane = pane(of: changed)
+        table(for: activePane == .history ? .pins : .history).deselectAll(nil)
+        isSyncingSelection = false
+        updatePreview()
+    }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let paneRows = rows(in: pane(of: tableView))
+        guard row < paneRows.count else { return nil }
+        switch paneRows[row] {
+        case .separator:
+            let cell = tableView.makeView(withIdentifier: SeparatorCell.identifier, owner: self) as? SeparatorCell
+                ?? {
+                    let view = SeparatorCell(frame: .zero)
+                    view.identifier = SeparatorCell.identifier
+                    return view
+                }()
+            return cell
+        case .item(let item, let quickIndex):
+            let cell = menuRowCell(for: tableView)
+            let shortcut: String?
+            if let quickIndex {
+                shortcut = "⇧⌘ \(quickIndex + 1)"
+            } else if let letter = item.shortcutLetter {
+                shortcut = "⇧⌘ \(letter.uppercased())"
+            } else {
+                shortcut = nil
+            }
+            cell.configure(
+                title: item.preview,
+                shortcut: shortcut,
+                thumbnail: thumbnail(for: item),
+                toolTipText: item.kind == .text ? String(item.text.prefix(1500)) : item.preview
+            )
+            return cell
+        case .empty(let message):
+            let cell = menuRowCell(for: tableView)
+            cell.configure(title: message, shortcut: nil, thumbnail: nil,
+                           titleColor: .secondaryLabelColor)
+            return cell
+        case .action(let action):
+            let cell = menuRowCell(for: tableView)
+            cell.configure(title: action.title, shortcut: action.shortcut, thumbnail: nil)
+            return cell
+        }
+    }
+
+    private func menuRowCell(for tableView: NSTableView) -> MenuRowCell {
+        tableView.makeView(withIdentifier: MenuRowCell.identifier, owner: self) as? MenuRowCell
+            ?? {
+                let view = MenuRowCell(frame: .zero)
+                view.identifier = MenuRowCell.identifier
+                return view
+            }()
+    }
+}
+
+// MARK: - Search field
+
+extension PopupController: NSSearchFieldDelegate {
+    func controlTextDidChange(_ obj: Notification) {
+        refilter(searchField.stringValue)
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        switch commandSelector {
+        case #selector(NSResponder.moveDown(_:)):
+            moveSelection(by: 1)
+            return true
+        case #selector(NSResponder.moveUp(_:)):
+            moveSelection(by: -1)
+            return true
+        case #selector(NSResponder.insertNewline(_:)):
+            chooseSelected()
+            return true
+        case #selector(NSResponder.cancelOperation(_:)):
+            if searchField.stringValue.isEmpty {
+                hide()
+            } else {
+                searchField.stringValue = ""
+                refilter("")
+            }
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+// MARK: - Window delegate
+
+extension PopupController: NSWindowDelegate {
+    func windowDidResignKey(_ notification: Notification) {
+        hide(stampReopenGuard: true)
+    }
+}
