@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="Architecture diagram preview">
+  <rect width="640" height="400" rx="12" fill="#141413"/>
+  <rect x="20" y="20" width="600" height="36" rx="8" fill="#1F1F1D"/>
+  <circle cx="42" cy="38" r="5" fill="#FF5F56"/>
+  <circle cx="58" cy="38" r="5" fill="#FFBD2E"/>
+  <circle cx="74" cy="38" r="5" fill="#27C93F"/>
+  <text x="100" y="42" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">~/Library/Application Support/PasteSlip/history.json</text>
+
+  <rect x="36" y="84" width="160" height="104" rx="10" fill="#1D1D1B" stroke="#343430" stroke-width="1.5"/>
+  <text x="52" y="112" fill="#D0FF00" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11" font-weight="600">WATCHER (300ms)</text>
+  <text x="52" y="136" fill="#F5F3EC" font-family="-apple-system, system-ui, sans-serif" font-size="13" font-weight="600">NSPasteboard</text>
+  <text x="52" y="156" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">files &gt; text &gt; img</text>
+  <text x="52" y="173" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">skips concealed</text>
+
+  <line x1="196" y1="136" x2="236" y2="136" stroke="#D0FF00" stroke-width="2"/>
+  <polygon points="236,131 245,136 236,141" fill="#D0FF00"/>
+
+  <rect x="246" y="84" width="164" height="104" rx="10" fill="#1D1D1B" stroke="#D0FF00" stroke-width="1.5"/>
+  <text x="262" y="112" fill="#D0FF00" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11" font-weight="600">PASTESLIPCORE</text>
+  <text x="262" y="136" fill="#F5F3EC" font-family="-apple-system, system-ui, sans-serif" font-size="13" font-weight="600">HistoryStore</text>
+  <text x="262" y="156" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">SHA-256 dedup</text>
+  <text x="262" y="173" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">58 unit tests</text>
+
+  <line x1="410" y1="136" x2="450" y2="136" stroke="#D0FF00" stroke-width="2"/>
+  <polygon points="450,131 459,136 450,141" fill="#D0FF00"/>
+
+  <rect x="460" y="84" width="144" height="104" rx="10" fill="#1D1D1B" stroke="#343430" stroke-width="1.5"/>
+  <text x="476" y="112" fill="#D0FF00" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11" font-weight="600">LOCAL DISK</text>
+  <text x="476" y="136" fill="#F5F3EC" font-family="-apple-system, system-ui, sans-serif" font-size="13" font-weight="600">JSON + PNG</text>
+  <text x="476" y="156" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">zero cloud</text>
+  <text x="476" y="173" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">zero telemetry</text>
+
+  <rect x="36" y="218" width="568" height="146" rx="10" fill="#1A1A18" stroke="#2D2D2A" stroke-width="1"/>
+  <text x="56" y="248" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">{"version": 1, "items": [</text>
+  <text x="72" y="274" fill="#F5F3EC" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">{"kind": "image", "label": "Image 1440×900", "sourceApp": "CleanShot",</text>
+  <text x="72" y="298" fill="#D0FF00" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12"> "pinned": true, "shortcutLetter": "a", "byteSize": 319488},</text>
+  <text x="72" y="322" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">{"kind": "text", "text": "swift build -c release --arch arm64 --arch x86_64"}</text>
+  <text x="56" y="346" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">]}</text>
+</svg>
