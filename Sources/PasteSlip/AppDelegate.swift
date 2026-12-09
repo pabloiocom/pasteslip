@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import PasteSlipCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -31,12 +32,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         watcher.start()
 
-        hotkey.onHotKey = { [weak self] in
+        hotkey.register(id: 1, keyCode: UInt32(kVK_ANSI_C), modifiers: UInt32(cmdKey | shiftKey)) { [weak self] in
             self?.popup.toggle(under: nil)
         }
-        hotkey.register()
+        hotkey.register(id: 2, keyCode: UInt32(kVK_ANSI_3), modifiers: UInt32(cmdKey | shiftKey | optionKey)) { [weak self] in
+            ScreenCapturer.captureActiveDisplay { [weak self] in
+                self?.watcher.checkNow()
+            }
+        }
 
-        statusController = StatusItemController(popup: popup, store: store, preferences: preferences)
+        statusController = StatusItemController(popup: popup, store: store, preferences: preferences) { [weak self] in
+            ScreenCapturer.captureActiveDisplay { [weak self] in
+                self?.watcher.checkNow()
+            }
+        }
         buildMainMenu()
     }
 

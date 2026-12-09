@@ -14,7 +14,7 @@ final class PreferencesWindowController: NSWindowController {
     init(store: HistoryStore) {
         self.store = store
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 230),
+            contentRect: NSRect(x: 0, y: 0, width: 470, height: 230),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: true
@@ -52,7 +52,7 @@ final class PreferencesWindowController: NSWindowController {
         sizeRow.orientation = .horizontal
         sizeRow.spacing = 8
 
-        let hotkeyLabel = NSTextField(labelWithString: "Open popup: ⇧⌘C   ·   Quick paste: ⇧⌘1–9   ·   Pins: ⇧⌘letter")
+        let hotkeyLabel = NSTextField(labelWithString: "Popup: ⇧⌘C  ·  Quick paste: ⇧⌘1–9  ·  Pins: ⇧⌘letter  ·  Active display: ⌥⇧⌘3")
         hotkeyLabel.font = .systemFont(ofSize: 11)
         hotkeyLabel.textColor = .secondaryLabelColor
 

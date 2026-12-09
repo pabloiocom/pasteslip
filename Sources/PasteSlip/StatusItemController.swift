@@ -6,11 +6,14 @@ final class StatusItemController: NSObject {
     private let popup: PopupController
     private let store: HistoryStore
     private let preferences: PreferencesWindowController
+    private let onCaptureDisplay: () -> Void
 
-    init(popup: PopupController, store: HistoryStore, preferences: PreferencesWindowController) {
+    init(popup: PopupController, store: HistoryStore, preferences: PreferencesWindowController,
+         onCaptureDisplay: @escaping () -> Void) {
         self.popup = popup
         self.store = store
         self.preferences = preferences
+        self.onCaptureDisplay = onCaptureDisplay
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()
 
@@ -45,6 +48,10 @@ final class StatusItemController: NSObject {
         openItem.target = self
         menu.addItem(openItem)
 
+        let captureItem = NSMenuItem(title: "Capture Active Display (⌥⇧⌘3)", action: #selector(captureDisplay), keyEquivalent: "")
+        captureItem.target = self
+        menu.addItem(captureItem)
+
         let prefsItem = NSMenuItem(title: "Preferences…", action: #selector(openPreferences), keyEquivalent: "")
         prefsItem.target = self
         menu.addItem(prefsItem)
@@ -69,6 +76,10 @@ final class StatusItemController: NSObject {
 
     @objc private func openPopup() {
         popup.show(under: statusItem.button)
+    }
+
+    @objc private func captureDisplay() {
+        onCaptureDisplay()
     }
 
     @objc private func openPreferences() {

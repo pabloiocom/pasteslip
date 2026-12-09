@@ -6,10 +6,12 @@ import PasteSlipCore
 /// managers) and anything PasteSlip itself just wrote.
 final class ClipboardWatcher {
     static let maxTextBytes = 500_000
-    static let maxImageBytes = 20_000_000
+    static let maxImageBytes = ClipboardImage.maxStoredBytes
+    private static let jpegType = NSPasteboard.PasteboardType("public.jpeg")
 
     private var lastChangeCount = NSPasteboard.general.changeCount
     private var timer: Timer?
+    private let imageQueue = DispatchQueue(label: "com.pabloio.pasteslip.image-capture", qos: .userInitiated)
 
     /// Set right before PasteSlip writes to the pasteboard itself.
     var ignoreNextChange = false
@@ -28,6 +30,12 @@ final class ClipboardWatcher {
     func stop() {
         timer?.invalidate()
         timer = nil
+    }
+
+    /// Triggers an immediate pasteboard check (e.g. right after an in-app
+    /// screenshot capture finishes).
+    func checkNow() {
+        check()
     }
 
     private func check() {
@@ -62,14 +70,34 @@ final class ClipboardWatcher {
             return
         }
 
-        if let raw = pb.data(forType: .tiff) ?? pb.data(forType: .png) {
-            guard raw.count <= Self.maxImageBytes,
-                  let rep = NSBitmapImageRep(data: raw),
-                  let png = rep.representation(using: .png, properties: [:]),
-                  png.count <= Self.maxImageBytes
-            else { return }
-            let label = "Image \(rep.pixelsWide)×\(rep.pixelsHigh)"
-            onCapture?(.image(data: png, label: label), sourceApp)
+        // Prefer PNG over TIFF: macOS screenshots (⌘⇧3 / ⌘⇧4) put both a
+        // compact public.png (~1–5 MB) and a huge uncompressed public.tiff
+        // (35–80+ MB on Retina displays) on the pasteboard. Reading PNG first
+        // avoids pulling the uncompressed TIFF from the pasteboard daemon and
+        // avoids re-encoding.
+        let pngData = pb.data(forType: .png)
+        if let png = pngData,
+           let normalized = ClipboardImage.normalize(pngData: png, tiffData: nil) {
+            onCapture?(.image(data: normalized.data, label: normalized.label), sourceApp)
+            return
+        }
+
+        // Fallback for apps that only place TIFF or JPEG on the pasteboard:
+        // convert to PNG on a serial background queue so large screenshots
+        // never stall the UI and rapid captures preserve order.
+        let tiffData = pb.data(forType: .tiff)
+        let jpegData = tiffData == nil ? pb.data(forType: Self.jpegType) : nil
+        if tiffData != nil || jpegData != nil {
+            imageQueue.async { [weak self] in
+                guard let normalized = ClipboardImage.normalize(
+                    pngData: nil,
+                    tiffData: tiffData,
+                    jpegData: jpegData
+                ) else { return }
+                DispatchQueue.main.async {
+                    self?.onCapture?(.image(data: normalized.data, label: normalized.label), sourceApp)
+                }
+            }
         }
     }
 }

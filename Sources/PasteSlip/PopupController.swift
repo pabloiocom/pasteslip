@@ -247,7 +247,8 @@ final class PopupController: NSObject {
     private var pinRows: [Row] = []
     private var activePane: Pane = .history
     private var isSyncingSelection = false
-    private var imageCache: [UUID: NSImage] = [:]
+    private var thumbCache: [UUID: NSImage] = [:]
+    private var previewCache: [UUID: NSImage] = [:]
     private var previousApp: NSRunningApplication?
     private var lastHiddenAt = Date.distantPast
 
@@ -552,7 +553,8 @@ final class PopupController: NSObject {
         previewPanel.hide()
         previewToken = nil
         panel.orderOut(nil)
-        imageCache.removeAll()
+        thumbCache.removeAll()
+        previewCache.removeAll()
     }
 
     /// Called on background clipboard captures: refresh, but keep the user's
@@ -727,7 +729,8 @@ final class PopupController: NSObject {
         let previousRow = table(for: pane).selectedRow
         guard let item = selectedItem else { return }
         store.delete(item.id)
-        imageCache[item.id] = nil
+        thumbCache[item.id] = nil
+        previewCache[item.id] = nil
         rebuildRows(query: searchField.stringValue)
 
         // Land on the neighbour that took its place, in the same pane if it
@@ -769,6 +772,8 @@ final class PopupController: NSObject {
         clearButton.hasDestructiveAction = true
         if alert.runModal() == .alertSecondButtonReturn {
             store.clearAll()
+            thumbCache.removeAll()
+            previewCache.removeAll()
         }
     }
 
@@ -802,21 +807,31 @@ final class PopupController: NSObject {
 
     // MARK: - Images
 
-    private func cachedImage(for id: UUID, url: URL) -> NSImage? {
-        if let cached = imageCache[id] { return cached }
-        guard let image = NSImage(contentsOf: url) else { return nil }
-        cache(image, for: id)
-        return image
+    /// Row thumbnails are downsampled to 280px max edge so holding dozens of
+    /// full-page Retina screenshots stays instant and uses minimal memory.
+    private static let thumbnailMaxPixelSize = 280
+    /// Hover previews are capped at 1200px (2× Retina for the 525×575pt panel).
+    private static let previewMaxPixelSize = 1200
+
+    private func cacheThumb(_ image: NSImage, for id: UUID) {
+        if thumbCache.count > 120 { thumbCache.removeAll() }
+        thumbCache[id] = image
     }
 
-    private func cache(_ image: NSImage, for id: UUID) {
-        if imageCache.count > 60 { imageCache.removeAll() }
-        imageCache[id] = image
+    private func cachePreview(_ image: NSImage, for id: UUID) {
+        if previewCache.count > 12 { previewCache.removeAll() }
+        previewCache[id] = image
     }
 
     private func thumbnail(for item: ClipItem) -> NSImage? {
         guard item.kind == .image, let url = store.imageURL(for: item) else { return nil }
-        return cachedImage(for: item.id, url: url)
+        if let cached = thumbCache[item.id] { return cached }
+        guard let cg = ClipboardImage.makeThumbnail(from: url, maxPixelSize: Self.thumbnailMaxPixelSize) else {
+            return nil
+        }
+        let image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        cacheThumb(image, for: item.id)
+        return image
     }
 
     private func previewURL(for item: ClipItem) -> URL? {
@@ -828,8 +843,9 @@ final class PopupController: NSObject {
     }
 
     /// Hovering (or arrowing onto) an image row opens the preview beside the
-    /// popup. Decoding happens off the main thread so a 20 MB screenshot never
-    /// stutters the list; a stale load is dropped when the selection moved on.
+    /// popup. Decoding and downsampling happen off the main thread so huge
+    /// full-page screenshots never stutter the list or bloat memory; a stale
+    /// load is dropped when the selection moved on.
     private func updatePreview() {
         guard Settings.previewImagesOnHover, panel.isVisible,
               let item = selectedItem, item.hasVisualPreview,
@@ -843,16 +859,23 @@ final class PopupController: NSObject {
         let key = item.id
         previewToken = key
 
-        if let cached = imageCache[key] {
+        if let cached = previewCache[key] {
             showPreview(cached, for: item)
             return
         }
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let image = NSImage(contentsOf: url)
+            let image: NSImage?
+            if ClipboardImage.isAnimated(at: url) {
+                image = NSImage(contentsOf: url)
+            } else if let cg = ClipboardImage.makeThumbnail(from: url, maxPixelSize: Self.previewMaxPixelSize) {
+                image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+            } else {
+                image = NSImage(contentsOf: url)
+            }
             DispatchQueue.main.async {
                 guard let self, let image, self.previewToken == key, self.panel.isVisible else { return }
-                self.cache(image, for: key)
+                self.cachePreview(image, for: key)
                 self.showPreview(image, for: item)
             }
         }
@@ -882,7 +905,9 @@ final class PopupController: NSObject {
         case .file:
             let path = item.previewableFilePath ?? item.text
             let name = (path as NSString).lastPathComponent
-            let pixels = "\(Int(image.size.width.rounded()))×\(Int(image.size.height.rounded()))"
+            let dims = ClipboardImage.pixelSize(at: URL(fileURLWithPath: path))
+            let pixels = dims.map { "\($0.width)×\($0.height)" }
+                ?? "\(Int(image.size.width.rounded()))×\(Int(image.size.height.rounded()))"
             let bytes = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int
             return ClipItem.previewCaption(title: "\(name)  ·  \(pixels)",
                                            bytes: bytes,
