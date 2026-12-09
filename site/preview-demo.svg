@@ -1,39 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="Architecture diagram preview">
-  <rect width="640" height="400" rx="12" fill="#141413"/>
-  <rect x="20" y="20" width="600" height="36" rx="8" fill="#1F1F1D"/>
-  <circle cx="42" cy="38" r="5" fill="#FF5F56"/>
-  <circle cx="58" cy="38" r="5" fill="#FFBD2E"/>
-  <circle cx="74" cy="38" r="5" fill="#27C93F"/>
-  <text x="100" y="42" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">~/Library/Application Support/PasteSlip/history.json</text>
-
-  <rect x="36" y="84" width="160" height="104" rx="10" fill="#1D1D1B" stroke="#343430" stroke-width="1.5"/>
-  <text x="52" y="112" fill="#D0FF00" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11" font-weight="600">WATCHER (300ms)</text>
-  <text x="52" y="136" fill="#F5F3EC" font-family="-apple-system, system-ui, sans-serif" font-size="13" font-weight="600">NSPasteboard</text>
-  <text x="52" y="156" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">files &gt; text &gt; img</text>
-  <text x="52" y="173" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">skips concealed</text>
-
-  <line x1="196" y1="136" x2="236" y2="136" stroke="#D0FF00" stroke-width="2"/>
-  <polygon points="236,131 245,136 236,141" fill="#D0FF00"/>
-
-  <rect x="246" y="84" width="164" height="104" rx="10" fill="#1D1D1B" stroke="#D0FF00" stroke-width="1.5"/>
-  <text x="262" y="112" fill="#D0FF00" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11" font-weight="600">PASTESLIPCORE</text>
-  <text x="262" y="136" fill="#F5F3EC" font-family="-apple-system, system-ui, sans-serif" font-size="13" font-weight="600">HistoryStore</text>
-  <text x="262" y="156" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">SHA-256 dedup</text>
-  <text x="262" y="173" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">58 unit tests</text>
-
-  <line x1="410" y1="136" x2="450" y2="136" stroke="#D0FF00" stroke-width="2"/>
-  <polygon points="450,131 459,136 450,141" fill="#D0FF00"/>
-
-  <rect x="460" y="84" width="144" height="104" rx="10" fill="#1D1D1B" stroke="#343430" stroke-width="1.5"/>
-  <text x="476" y="112" fill="#D0FF00" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11" font-weight="600">LOCAL DISK</text>
-  <text x="476" y="136" fill="#F5F3EC" font-family="-apple-system, system-ui, sans-serif" font-size="13" font-weight="600">JSON + PNG</text>
-  <text x="476" y="156" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">zero cloud</text>
-  <text x="476" y="173" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="11">zero telemetry</text>
-
-  <rect x="36" y="218" width="568" height="146" rx="10" fill="#1A1A18" stroke="#2D2D2A" stroke-width="1"/>
-  <text x="56" y="248" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">{"version": 1, "items": [</text>
-  <text x="72" y="274" fill="#F5F3EC" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">{"kind": "image", "label": "Image 1440×900", "sourceApp": "CleanShot",</text>
-  <text x="72" y="298" fill="#D0FF00" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12"> "pinned": true, "shortcutLetter": "a", "byteSize": 319488},</text>
-  <text x="72" y="322" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">{"kind": "text", "text": "swift build -c release --arch arm64 --arch x86_64"}</text>
-  <text x="56" y="346" fill="#9E9B92" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12">]}</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="560" viewBox="0 0 720 560" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Abstract green paper folds">
+  <defs>
+    <linearGradient id="base" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e1eee0"/><stop offset="1" stop-color="#a9cebd"/></linearGradient>
+    <linearGradient id="light" x2=".8" y2=".9"><stop stop-color="#ecf3db"/><stop offset=".7" stop-color="#b9dbc3"/><stop offset="1" stop-color="#8ab69b"/></linearGradient>
+    <linearGradient id="mid" x1=".2" x2=".8" y2=".9"><stop stop-color="#d4ead7"/><stop offset=".6" stop-color="#9bcab0"/><stop offset="1" stop-color="#5e9d8a"/></linearGradient>
+    <linearGradient id="deep" x2="1" y2=".6"><stop stop-color="#aacdb6"/><stop offset=".65" stop-color="#65a48d"/><stop offset="1" stop-color="#398879"/></linearGradient>
+    <linearGradient id="front" x2=".9" y2=".8"><stop stop-color="#74b69b"/><stop offset="1" stop-color="#286c61"/></linearGradient>
+  </defs>
+  <rect width="720" height="560" fill="url(#base)"/>
+  <path d="M-85-70H465C380 50 287 53 187 101 53 166 32 255-85 295Z" fill="url(#light)"/>
+  <path d="M-75 346C48 326 90 225 193 174 374 86 510 106 660-50H810V605H-75Z" fill="url(#mid)"/>
+  <path d="M-65 445C86 402 105 287 301 237 464 195 587 160 769-5V608H-65Z" fill="url(#light)"/>
+  <path d="M-65 476C103 452 161 334 329 296 514 254 618 210 775 66V607H-65Z" fill="url(#deep)"/>
+  <path d="M-65 578C107 557 204 398 407 367 569 343 670 286 784 184V605H-65Z" fill="url(#mid)"/>
+  <path d="M84 592C188 529 263 445 460 419 608 397 696 333 773 274V596Z" fill="url(#front)"/>
+  <path d="M304 604C406 532 521 524 609 489 676 462 720 430 770 388V605Z" fill="url(#deep)"/>
 </svg>

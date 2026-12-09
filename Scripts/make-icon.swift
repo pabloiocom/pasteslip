@@ -1,4 +1,4 @@
-// Renders the PasteSlip app icon: near-black rounded square, lime clipboard.
+// Renders the PasteSlip app icon: near-black rounded square, mint clipboard.
 // Usage: swift Scripts/make-icon.swift /path/to/master-1024.png
 import AppKit
 
@@ -40,8 +40,8 @@ func tinted(_ image: NSImage, _ color: NSColor) -> NSImage {
 
 if let symbol = NSImage(systemSymbolName: "list.clipboard.fill", accessibilityDescription: nil),
    let configured = symbol.withSymbolConfiguration(.init(pointSize: 480, weight: .regular)) {
-    let lime = NSColor(calibratedRed: 0.816, green: 1.0, blue: 0.0, alpha: 1) // #d0ff00
-    let glyph = tinted(configured, lime)
+    let mint = NSColor(srgbRed: 70 / 255, green: 220 / 255, blue: 168 / 255, alpha: 1) // #46dca8
+    let glyph = tinted(configured, mint)
     let target = size * 0.52
     let scale = target / max(glyph.size.width, glyph.size.height)
     let w = glyph.size.width * scale

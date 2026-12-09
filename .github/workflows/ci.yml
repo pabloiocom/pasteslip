@@ -20,8 +20,8 @@ jobs:
       - name: Run unit tests
         run: swift test
 
-      - name: Build universal app bundle
-        run: ./build.sh --universal --bundle-only
+      - name: Build universal app bundle and verify drag-to-install disk image
+        run: ./Scripts/package-dmg.sh --preview
 
       - name: Verify universal architectures
         run: |

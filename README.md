@@ -4,6 +4,10 @@ Native macOS clipboard history manager built in pure AppKit. Zero dependencies, 
 
 Website: [pasteslip.com](https://pasteslip.com)
 
+## Install on your Mac
+
+The website’s **Download for Mac** button serves `site/downloads/PasteSlip.dmg`. Open it, drag **PasteSlip** into **Applications**, then open PasteSlip from Applications. Click the clipboard in your menu bar to see your history. PasteSlip runs on Intel and Apple silicon Macs with macOS 13 or later.
+
 ## Highlights
 
 - **Two-pane popup with a fixed pinned strip:** scrolling history sits on top with `⇧⌘1–9` quick-paste shortcuts, and pinned items stay docked in the bottom third under a `PINNED` divider with `⇧⌘letter` shortcuts. History scrolls underneath without pushing pins out of reach. When nothing is pinned, the strip collapses to zero.
@@ -45,17 +49,22 @@ Additional commands:
 
 ```bash
 ./build.sh --universal    # build universal (arm64 + x86_64) and install
-./build.sh test           # run the 58-test PasteSlipCore suite (requires Xcode)
+./build.sh test           # run the PasteSlipCore test suite (requires Xcode)
 ```
 
-*Prebuilt signed and notarized releases will be published at [pasteslip.com](https://pasteslip.com) once Developer ID distribution is configured. Building from source avoids macOS Gatekeeper quarantine warnings.*
+### Building the website download
+
+`./Scripts/package-dmg.sh --preview` builds an ad-hoc signed universal app and packages it in `dist/PasteSlip.dmg` for local testing. The included `site/downloads/PasteSlip.dmg` is a preview build. Gatekeeper can block its first launch after download.
+
+For distribution, set `CODESIGN_IDENTITY` to a Developer ID Application identity and `NOTARY_PROFILE` to a configured notarytool keychain profile. Run `./Scripts/package-dmg.sh` to sign the app and disk image, submit the image to Apple, staple and verify the ticket, and replace `site/downloads/PasteSlip.dmg`. After notarization succeeds, update the first-open preview notice in `site/index.html` before deploying the website.
 
 ## First-Run macOS Permissions
 
-macOS asks for two permissions once:
+macOS can ask for the following permissions:
 
 1. **Pasteboard access:** on recent macOS versions, the system prompts *"PasteSlip would like to paste from …"*. Choose **Always Allow** (System Settings → Privacy & Security → Pasteboard).
 2. **Accessibility:** on your first direct paste, macOS asks to let PasteSlip synthesize `⌘V` (System Settings → Privacy & Security → Accessibility). Without Accessibility, choosing an item still places it on the clipboard so you can press `⌘V` manually, or you can disable **Paste directly** in Preferences.
+3. **Screen recording:** macOS asks for permission if you use the optional screenshot capture.
 
 Toggle **Launch at login** inside Preferences once you install to `/Applications/PasteSlip.app`.
 
@@ -75,7 +84,7 @@ Sources/PasteSlip/                 macOS AppKit application
   PreferencesWindowController.swift Native Preferences window
   Paster.swift                     Pasteboard write + synthesized ⌘V
   StatusItemController.swift       Menu bar status item and right-click menu
-Tests/PasteSlipCoreTests/          58 unit tests covering core logic and layout geometry
+Tests/PasteSlipCoreTests/          Unit tests covering core logic, image handling, and layout geometry
 Scripts/make-icon.swift            Renders Resources/AppIcon.icns
 ```
 

@@ -1,229 +1,87 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PasteSlip — Native Clipboard History for macOS</title>
-  <meta name="description" content="Native macOS clipboard history manager built in pure AppKit. Two-pane pinned strip, live hover image and GIF preview, zero dependencies, zero telemetry.">
+  <title>PasteSlip | Clipboard history for your Mac</title>
+  <meta name="description" content="Find the links, text and photos you copied earlier. PasteSlip keeps your clipboard history handy on your Mac.">
+  <meta name="theme-color" content="#46DCA8">
   <link rel="canonical" href="https://pasteslip.com/">
   <link rel="icon" type="image/png" href="/favicon.png">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://pasteslip.com/">
-  <meta property="og:title" content="PasteSlip — Native Clipboard History for macOS">
-  <meta property="og:description" content="Pure AppKit clipboard manager for macOS. Fixed bottom pinned strip, live hover image/GIF preview, zero telemetry.">
+  <meta property="og:title" content="PasteSlip | Clipboard history for your Mac">
+  <meta property="og:description" content="Find the links, text and photos you copied earlier. Your clipboard history stays on your Mac.">
   <meta property="og:image" content="https://pasteslip.com/icon-256.png">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="/">
-        <img class="brand-icon" src="/icon-256.png" alt="PasteSlip icon" width="28" height="28">
-        <span class="brand-name">PasteSlip</span>
-      </a>
-      <nav class="site-nav" aria-label="Primary">
-        <a href="#privacy">Privacy</a>
-        <a href="#shortcuts">Shortcuts</a>
-        <a href="#install">Install</a>
-        <a class="nav-gh" href="https://github.com/pabloiocom/pasteslip" rel="noopener noreferrer">GitHub ↗</a>
-      </nav>
-    </div>
+  <header class="shell header">
+    <a class="brand" href="/" aria-label="PasteSlip home"><img src="/icon-256.png" alt="" width="40" height="40">PasteSlip</a>
+    <nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#install">Install help</a></nav>
   </header>
-
-  <main>
-    <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow">macOS 13+ · Universal Apple Silicon &amp; Intel · Pure AppKit</p>
-          <h1>Native clipboard history for macOS.</h1>
-          <p class="lede">
-            Scrolling history on top, pinned slips docked in the bottom third, and live hover previews beside the list.
-            Zero Electron, zero telemetry, zero subscriptions.
-          </p>
-          <div class="cta-row">
-            <a class="btn btn-primary" href="#install">Build from source</a>
-            <a class="btn btn-secondary" href="https://github.com/pabloiocom/pasteslip" rel="noopener noreferrer">View source on GitHub</a>
+  <main class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="product-type">Clipboard history for Mac</p>
+        <h1 id="hero-title">Copy it once.<br>Paste it <em>again.</em></h1>
+        <p class="intro">Copy a link, then an address. PasteSlip keeps both in your Mac’s menu bar, ready to paste.</p>
+        <a class="download" href="/downloads/PasteSlip.dmg" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download for Mac</a>
+        <p class="compatibility">macOS 13 or later <span aria-hidden="true">·</span> <a href="#first-open">Why macOS may block this preview</a></p>
+      </div>
+      <figure class="demo" aria-label="Interactive clipboard example">
+        <div class="desktop">
+          <div class="demo-window" id="clipboard">
+            <div class="window-heading"><img src="/icon-256.png" alt="" width="24" height="24"><strong>PasteSlip</strong><span class="demo-badge">Demo</span></div>
+            <label class="search" hidden><svg aria-hidden="true"><use href="/icons.svg#search"/></svg><input type="search" id="search" placeholder="Search your clipboard" aria-label="Search the sample clipboard" autocomplete="off" spellcheck="false"></label>
+            <div class="clip-group">
+              <h2>Recent copies</h2>
+              <ul>
+                <li><button type="button" class="clip" disabled><span class="type-icon"><svg aria-hidden="true"><use href="/icons.svg#location"/></svg></span><span class="clip-label">18 Orchard Lane</span></button></li>
+                <li><button type="button" class="clip" disabled><span class="type-icon"><svg aria-hidden="true"><use href="/icons.svg#text"/></svg></span><span class="clip-label">See you at the café at 10!</span></button></li>
+                <li><button type="button" class="clip" disabled><img class="clip-thumb" src="/preview-demo.svg" alt="" width="30" height="30"><span class="clip-label">Green wallpaper</span></button></li>
+              </ul>
+            </div>
+            <div class="clip-group pins">
+              <h2><svg aria-hidden="true"><use href="/icons.svg#pin"/></svg>Pinned</h2>
+              <ul><li><button type="button" class="clip" disabled><span class="type-icon"><svg aria-hidden="true"><use href="/icons.svg#link"/></svg></span><span class="clip-label">pabloio.com</span></button></li></ul>
+            </div>
+            <p class="empty" hidden>No matching copies.</p>
+            <span class="sr-only" role="status" id="search-status"></span>
           </div>
-          <dl class="specs" aria-label="Measured specifications">
-            <div>
-              <dt>Memory</dt>
-              <dd>~75 MB</dd>
-            </div>
-            <div>
-              <dt>Idle CPU</dt>
-              <dd>0%</dd>
-            </div>
-            <div>
-              <dt>Dependencies</dt>
-              <dd>0</dd>
-            </div>
-            <div>
-              <dt>License</dt>
-              <dd>GPL-3.0</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div class="hero-demo" aria-label="Interactive PasteSlip menu preview">
-          <div class="demo-stage">
-            <div class="ps-panel" role="region" aria-label="PasteSlip dropdown preview">
-              <div class="ps-header">
-                <span class="ps-title">PasteSlip</span>
-                <label class="sr-only" for="demo-search">Filter sample clipboard items</label>
-                <input id="demo-search" class="ps-search" type="search" placeholder="type to search…" autocomplete="off" spellcheck="false">
-              </div>
-
-              <div class="ps-pane ps-history" id="demo-history" role="listbox" aria-label="Recent clipboard history"></div>
-
-              <div class="ps-pinned-wrap" id="demo-pinned-wrap">
-                <div class="ps-pin-rule">
-                  <span>PINNED</span>
-                  <hr>
-                </div>
-                <div class="ps-pane ps-pins" id="demo-pins" role="listbox" aria-label="Pinned slips"></div>
-              </div>
-            </div>
-
-            <aside class="ps-preview" id="demo-preview" aria-live="polite" hidden>
-              <img class="ps-preview-img" src="/preview-demo.svg" alt="Preview of copied architecture image">
-              <p class="ps-preview-caption" id="demo-preview-caption">Image 1440×900 · 312 KB · CleanShot</p>
-            </aside>
+          <div class="demo-window note" id="note" role="group" aria-labelledby="note-title" hidden>
+            <div class="window-heading"><svg aria-hidden="true"><use href="/icons.svg#note"/></svg><strong id="note-title">Sample note</strong><span class="demo-badge">Demo</span></div>
+            <p class="note-label" id="note-result">You pasted</p>
+            <div class="pasted" id="pasted"></div>
+            <button type="button" class="back" aria-describedby="note-result pasted"><span aria-hidden="true">← </span>Back to clipboard</button>
           </div>
-          <p class="demo-hint">Try typing to filter, or hover the image row to toggle the preview.</p>
         </div>
+        <figcaption class="demo-hint" hidden>Try it here. Choose a sample to paste it into a note.</figcaption>
+      </figure>
+    </section>
+    <section class="features" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <div class="feature-grid">
+        <article><svg aria-hidden="true"><use href="/icons.svg#history"/></svg><h3>Find a past copy</h3><p>Click PasteSlip in your menu bar to see recent text, links and images. Choose one to paste it.</p></article>
+        <article><svg aria-hidden="true"><use href="/icons.svg#pin"/></svg><h3>Keep a favorite</h3><p>Pin the address or reply you use all the time. It stays within reach as new copies come in.</p></article>
+        <article><svg aria-hidden="true"><use href="/icons.svg#lock"/></svg><h3>Keep it on your Mac</h3><p>Your clipboard history stays on your computer. You can use PasteSlip offline without an account.</p></article>
       </div>
     </section>
-
-    <section class="section">
-      <div class="container">
-        <h2 class="section-heading">Built like a Mac utility should be.</h2>
-        <div class="decisions">
-          <article class="decision">
-            <p class="decision-index">01</p>
-            <h3>Two panes, one selection</h3>
-            <p>
-              Recent copies scroll in the upper pane with <code class="nowrap">⇧⌘1–9</code> shortcuts. Pinned slips stay fixed in the bottom third with <code class="nowrap">⇧⌘letter</code> shortcuts and are never evicted when history reaches its cap.
-            </p>
-          </article>
-          <article class="decision">
-            <p class="decision-index">02</p>
-            <h3>Non-activating + off-main-thread preview</h3>
-            <p>
-              Opening PasteSlip keeps focus in the app you are working in so paste lands at your cursor. Hovering copied images, Finder image files, or animated GIFs decodes off the main thread and flips to whichever side has room.
-            </p>
-          </article>
-          <article class="decision">
-            <p class="decision-index">03</p>
-            <h3>Readable local files, no hidden database</h3>
-            <p>
-              History is stored at <code>~/Library/Application Support/PasteSlip/</code> as plain JSON and PNG files. Entries deduplicate by SHA-256 hash and default to 500 items (configurable from 100 to 5,000).
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section section-alt" id="privacy">
-      <div class="container split-grid">
-        <div>
-          <p class="eyebrow">Inspectable privacy</p>
-          <h2 class="section-heading">Never records passwords or transient secrets.</h2>
-          <p class="body-copy">
-            PasteSlip makes zero network requests and sends zero telemetry. Before recording any copy, it checks pasteboard types and skips everything password managers mark as concealed, transient, or auto-generated.
-          </p>
-          <p class="body-copy">
-            The filter list lives in pure Swift with unit tests in
-            <a href="https://github.com/pabloiocom/pasteslip/blob/main/Sources/PasteSlipCore/HistoryStore.swift" rel="noopener noreferrer"><code>HistoryStore.swift</code></a>.
-          </p>
-        </div>
-        <div class="code-card">
-          <div class="code-card-head">
-            <span>HistoryStore.ignoredPasteboardTypes</span>
-            <span>6 ignored types</span>
-          </div>
-          <pre><code>org.nspasteboard.ConcealedType
-org.nspasteboard.TransientType
-org.nspasteboard.AutoGeneratedType
-com.agilebits.onepassword
-com.typeit4me.clipping
-de.petermaurer.TransientPasteboardType</code></pre>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="shortcuts">
-      <div class="container">
-        <div class="shortcuts-header">
-          <h2 class="section-heading">Keyboard first.</h2>
-          <p class="body-copy">Every action works without touching the mouse.</p>
-        </div>
-        <div class="shortcut-grid">
-          <div class="shortcut-row"><span>Open history</span><kbd>⇧⌘C</kbd></div>
-          <div class="shortcut-row"><span>Quick paste top nine</span><kbd>⇧⌘1–9</kbd></div>
-          <div class="shortcut-row"><span>Quick paste pinned slip</span><kbd>⇧⌘A–Z</kbd></div>
-          <div class="shortcut-row"><span>Pin / unpin selected</span><kbd>⌘P</kbd></div>
-          <div class="shortcut-row"><span>Delete selected</span><kbd>⌘⌫</kbd></div>
-          <div class="shortcut-row"><span>Clear all (prompts first)</span><kbd>⌥⇧⌘⌫</kbd></div>
-          <div class="shortcut-row"><span>Preferences</span><kbd>⌘,</kbd></div>
-          <div class="shortcut-row"><span>Clear search / close</span><kbd>esc</kbd></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section section-alt" id="install">
-      <div class="container">
-        <h2 class="section-heading">Install PasteSlip.</h2>
-        <div class="install-grid">
-          <div class="install-card install-primary">
-            <div class="install-head">
-              <h3>Build from source</h3>
-              <span class="tag tag-lime">Free · Today</span>
-            </div>
-            <p class="body-copy">
-              Requires macOS 13+ and Xcode Command Line Tools. Compiles a release app bundle and installs it to <code>/Applications/PasteSlip.app</code>.
-            </p>
-            <div class="terminal-box">
-              <div class="terminal-bar">
-                <span>Terminal</span>
-                <button class="copy-btn" id="copy-install" type="button">Copy</button>
-              </div>
-              <pre><code id="install-cmd">git clone https://github.com/pabloiocom/pasteslip.git
-cd pasteslip
-./build.sh --run</code></pre>
-            </div>
-            <p class="small-note">
-              First run asks once for Pasteboard access and Accessibility (for direct <code class="nowrap">⌘V</code> paste). Run <code class="nowrap">./build.sh --universal</code> for a fat Apple Silicon + Intel binary.
-            </p>
-          </div>
-
-          <div class="install-card">
-            <div class="install-head">
-              <h3>Signed &amp; notarized binary</h3>
-              <span class="tag">Coming soon</span>
-            </div>
-            <p class="body-copy">
-              Prebuilt universal <code>.dmg</code> and Mac App Store builds signed with Apple Developer ID are planned as a simple one-time purchase to fund ongoing development.
-            </p>
-            <p class="small-note">
-              Source code stays open under <code>GPL-3.0-only</code> on GitHub. Follow releases on
-              <a href="https://github.com/pabloiocom/pasteslip" rel="noopener noreferrer">github.com/pabloiocom/pasteslip</a>.
-            </p>
-          </div>
-        </div>
+    <section class="install" id="install" aria-labelledby="install-title">
+      <div><h2 id="install-title">Install help</h2><p>For Macs with Apple silicon or Intel, running macOS Ventura 13 or later.</p></div>
+      <div class="instructions">
+        <h3>Getting started</h3>
+        <ol>
+          <li><a href="/downloads/PasteSlip.dmg" download="PasteSlip.dmg">Download PasteSlip</a>, then double-click <strong>PasteSlip.dmg</strong> in your Downloads folder.</li>
+          <li>Drag PasteSlip into the Applications folder.</li>
+          <li>Open PasteSlip from Applications. Look for the clipboard in your Mac’s menu bar.</li>
+        </ol>
+        <p class="first-open" id="first-open">Apple hasn’t notarized this preview, so macOS can block it on first open. <a href="https://support.apple.com/en-us/102445">Read Apple’s first-open guidance.</a></p>
+        <details><summary>Why does PasteSlip ask for permissions?</summary><p>Clipboard access lets PasteSlip remember new copies. Accessibility lets it paste a selected item into the app you’re using. You can also paste the selected item yourself with <kbd>⌘V</kbd>. If you use the screenshot option, macOS also asks for screen recording access.</p></details>
       </div>
     </section>
   </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <p>© 2026 <a href="https://pabloio.com" rel="noopener noreferrer">pabloio</a> · Built in pure Swift &amp; AppKit</p>
-      <div class="footer-links">
-        <a href="https://github.com/pabloiocom/pasteslip" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/pabloiocom/pasteslip/blob/main/LICENSE" rel="noopener noreferrer">GPL-3.0-only</a>
-        <a href="https://github.com/pabloiocom/pasteslip/blob/main/SECURITY.md" rel="noopener noreferrer">Security</a>
-      </div>
-    </div>
-  </footer>
+  <footer class="shell footer"><span>PasteSlip by <a href="https://pabloio.com">Pablo IO</a></span><a href="https://github.com/pabloiocom/pasteslip">Source code</a></footer>
 </body>
 </html>
