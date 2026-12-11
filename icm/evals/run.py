@@ -303,7 +303,8 @@ def check_live(base):
         target = urljoin(base, new)
         require(urlsplit(target).netloc == parsed.netloc, f"Expected a local redirect for {old}")
         try:
-            with build_opener(StopRedirect()).open(urljoin(base, old), timeout=15) as result:
+            request = Request(urljoin(base, old), headers={"User-Agent": "PasteSlip-release-check"})
+            with build_opener(StopRedirect()).open(request, timeout=15) as result:
                 raise ValueError(f"{old} returned {result.status} instead of redirecting")
         except HTTPError as error:
             require(error.code == int(status), f"{old}: expected {status}, got {error.code}")
