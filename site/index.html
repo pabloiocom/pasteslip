@@ -12,10 +12,10 @@
   <meta property="og:url" content="https://pasteslip.com/">
   <meta property="og:title" content="PasteSlip | Clipboard history for your Mac">
   <meta property="og:description" content="Find the links, text and photos you copied earlier. Your clipboard history stays on your Mac.">
-  <meta property="og:image" content="https://pasteslip.com/media/pasteslip-1.1.1-demo.jpg">
+  <meta property="og:image" content="https://pasteslip.com/media/pasteslip-clipboard-history.jpg">
   <meta property="og:image:alt" content="PasteSlip clipboard history open over a studio visit note on Mac">
-  <link rel="stylesheet" href="/styles.css?v=1.1.1">
-  <script src="/app.js?v=1.1.1" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=1.1.1-2">
+  <script src="/app.js?v=1.1.1-2" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -53,25 +53,66 @@
       <div class="hero-copy">
         <p class="product-type">Clipboard history for Mac</p>
         <h1 id="hero-title">Copy it once.<br>Paste it <em>again.</em></h1>
-        <p class="intro">Find the text, links and images you copied earlier. Pick one and paste it right where you’re working.</p>
+        <p class="intro">Find an earlier copy, keep frequently used clips pinned, or capture the display under your pointer. Paste what you need right at your cursor.</p>
         <a class="download" href="/downloads/PasteSlip.dmg?v=1.1.1-3" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download for Mac</a>
         <p class="compatibility"><strong>v1.1.1</strong><span>macOS 13+</span><span>Apple silicon &amp; Intel</span></p>
         <a class="preview-help" href="#first-open">First-open help for this preview</a>
       </div>
       <figure class="demo" aria-label="PasteSlip product demo">
         <div class="player">
-          <video id="demo" controls muted playsinline preload="none" poster="/media/pasteslip-1.1.1-demo.jpg"
-                 aria-label="PasteSlip demo" aria-describedby="demo-caption demo-description">
-            <source src="/media/pasteslip-1.1.1-demo.mp4" type="video/mp4">
-            <a href="/media/pasteslip-1.1.1-demo.mp4">Watch the PasteSlip demo</a>
+          <video id="demo" controls muted playsinline loop preload="metadata" poster="/media/pasteslip-clipboard-history.jpg"
+                 aria-label="PasteSlip clipboard history demo" aria-describedby="demo-description">
+            <source media="(max-width: 640px)" src="/media/pasteslip-clipboard-history-mobile.mp4"
+                    data-poster="/media/pasteslip-clipboard-history-mobile.jpg" type="video/mp4">
+            <source src="/media/pasteslip-clipboard-history.mp4" type="video/mp4">
+            <a href="/media/pasteslip-clipboard-history.mp4">Watch the PasteSlip demo</a>
           </video>
-          <button class="play-demo" type="button" aria-controls="demo" hidden>
-            <span class="play-pill"><span class="play-icon" aria-hidden="true"></span>Play demo</span>
-          </button>
         </div>
-        <figcaption id="demo-caption">Find a saved address and paste it into a note.</figcaption>
-        <p id="demo-description" hidden>PasteSlip opens over a note. Typing “orch” finds the copied studio address. Pressing Return inserts it on the delivery address line.</p>
+        <figcaption>
+          <span>Copy three details. Paste the time with ⌘V, then get the address and door code back from history.</span>
+          <button class="demo-toggle" type="button" aria-controls="demo" hidden>Play demo</button>
+        </figcaption>
+        <p id="demo-description" hidden>The writer copies the studio address, door code and arrival time, then pastes the time into a crew note with Command-V. They open PasteSlip, choose the address from the third row and paste it. They open history again to paste the door code.</p>
       </figure>
+    </section>
+    <section class="comparison" id="compare" aria-labelledby="compare-title">
+      <h2 id="compare-title">Compare clipboard tools</h2>
+      <p class="comparison-intro">Here’s how the same tasks work in PasteSlip, the clipboard built into macOS, and Maccy.</p>
+      <table class="comparison-table" role="table" aria-labelledby="compare-title">
+        <thead role="rowgroup">
+          <tr role="row"><th scope="col" role="columnheader">Task</th><th scope="col" role="columnheader">PasteSlip 1.1.1</th><th scope="col" role="columnheader">macOS built-in</th><th scope="col" role="columnheader">Maccy 2.8</th></tr>
+        </thead>
+        <tbody role="rowgroup">
+            <tr role="row">
+              <th scope="row" role="rowheader">Find an older copy</th>
+              <td role="cell"><span class="compare-product" aria-hidden="true">PasteSlip</span>Open history, type a few letters and press Return to paste.</td>
+              <td role="cell"><span class="compare-product" aria-hidden="true">macOS</span>Search Clipboard in Spotlight, copy the result, then paste with ⌘V.</td>
+              <td role="cell"><span class="compare-product" aria-hidden="true">Maccy</span>Search the popup, then choose a result to copy or paste.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Keep frequent clips handy</th>
+              <td role="cell"><span class="compare-product" aria-hidden="true">PasteSlip</span>Pins stay in a strip below your history as you scroll. Choose a shortcut letter for each pin.</td>
+              <td role="cell"><span class="compare-product" aria-hidden="true">macOS</span>Spotlight keeps recent copies for a time you choose, up to seven days in macOS 27.</td>
+              <td role="cell"><span class="compare-product" aria-hidden="true">Maccy</span>Pin items above or below history. Reorder them by dragging.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Work with screenshots</th>
+              <td role="cell"><span class="compare-product" aria-hidden="true">PasteSlip</span>Capture the display under your pointer with one shortcut. Hover over the clip for a full preview.</td>
+              <td role="cell"><span class="compare-product" aria-hidden="true">macOS</span>Capture a screen, window or selection. Hold Control to copy the screenshot.</td>
+              <td role="cell"><span class="compare-product" aria-hidden="true">Maccy</span>Copy a screenshot, then find it later by searching for words inside the image.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Mac compatibility</th>
+              <td role="cell"><span class="compare-product" aria-hidden="true">PasteSlip</span>macOS 13 Ventura or later.</td>
+              <td role="cell"><span class="compare-product" aria-hidden="true">macOS</span>Clipboard history in Spotlight starts with macOS 26 Tahoe.</td>
+              <td role="cell"><span class="compare-product" aria-hidden="true">Maccy</span>macOS 14 Sonoma or later.</td>
+            </tr>
+        </tbody>
+      </table>
+      <details class="comparison-sources">
+        <summary>Sources and versions</summary>
+        <p>Checked December 11, 2026, against <a href="https://github.com/pabloiocom/pasteslip/tree/4666862#readme">PasteSlip 1.1.1</a>, Apple’s guides to <a href="https://support.apple.com/en-us/guide/mac-help/mchl40d5b86b/27/mac/27">clipboard history</a>, <a href="https://support.apple.com/en-us/guide/mac-help/mchl54d95e8a/27/mac/27">retention</a> and <a href="https://support.apple.com/en-us/102646">screenshots</a>, and Maccy’s <a href="https://github.com/p0deje/Maccy/tree/2.8.0#usage">usage guide</a>, <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Views/HistoryListView.swift">pin layout</a> and <a href="https://github.com/p0deje/Maccy/releases/tag/2.8.0">2.8 release notes</a>.</p>
+      </details>
     </section>
     <section class="shortcuts" id="how" aria-labelledby="shortcuts">
       <div class="section-intro">
