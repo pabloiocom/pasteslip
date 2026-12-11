@@ -6,14 +6,15 @@ PasteSlip lives in the macOS menu bar and remembers recent text, links, files, a
 
 ## Key Links
 
-- [Website](https://pasteslip.com/): Product overview, interactive clipboard demo, and install instructions.
-- [Download for Mac (DMG)](https://pasteslip.com/downloads/PasteSlip.dmg): Universal (Apple silicon + Intel) drag-to-install macOS preview disk image.
+- [Website](https://pasteslip.com/): Product overview, native app demo video, and install instructions.
+- [Download for Mac (DMG)](https://pasteslip.com/downloads/PasteSlip.dmg): PasteSlip 1.1.1 build 3, a universal (Apple silicon + Intel) drag-to-install macOS preview disk image.
 - [GitHub Repository](https://github.com/pabloiocom/pasteslip): Full Swift source code, build script, and unit tests.
 - [Security & Privacy Model](https://github.com/pabloiocom/pasteslip/blob/main/SECURITY.md): Password manager filtering and local storage guarantees.
 - [Creator](https://pabloio.com): Built by Pablo IO.
 
 ## Features
 
+- **Appearance and shortcuts:** Select light, dark or system appearance, adjust the popup tint and row spacing, and remap shortcuts. Selected clips use the site’s mint accent.
 - **Two-pane clipboard popup (`⇧⌘C`)**: Scrolling recent history on top (`⇧⌘1–9` quick paste) and a fixed pinned strip docked at the bottom (`⇧⌘letter` quick paste) that never scrolls out of reach and is never evicted.
 - **Non-activating dropdown**: Opening PasteSlip keeps focus in the active app so pasting lands directly at the cursor.
 - **Full-page screenshot support & live hover previews**: Handles large Retina screenshots (up to 100 MB PNG), downsamples thumbnails and previews off the main thread, plays animated GIFs, and shows dimensions, size, and source app.

@@ -15,6 +15,9 @@ case "$#:${1:-}" in
         output_dir=site/downloads
         ;;
     1:--preview)
+        if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+            ./Scripts/verify-website-installer.sh
+        fi
         export CODESIGN_IDENTITY=-
         signed_release=false
         output_dir=dist

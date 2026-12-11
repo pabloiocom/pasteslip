@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PasteSlip | Clipboard history for your Mac</title>
-  <meta name="description" content="Find the links, text and photos you copied earlier. PasteSlip keeps your clipboard history handy on your Mac.">
+  <meta name="description" content="Search the text, links and images you’ve copied on your Mac. Watch PasteSlip in use and download the latest universal Mac preview.">
   <meta name="theme-color" content="#46DCA8">
   <link rel="canonical" href="https://pasteslip.com/">
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
@@ -12,15 +12,17 @@
   <meta property="og:url" content="https://pasteslip.com/">
   <meta property="og:title" content="PasteSlip | Clipboard history for your Mac">
   <meta property="og:description" content="Find the links, text and photos you copied earlier. Your clipboard history stays on your Mac.">
-  <meta property="og:image" content="https://pasteslip.com/icon-256.png">
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <meta property="og:image" content="https://pasteslip.com/media/pasteslip-1.1.1-demo.jpg">
+  <meta property="og:image:alt" content="PasteSlip clipboard history open over a studio visit note on Mac">
+  <link rel="stylesheet" href="/styles.css?v=1.1.1">
+  <script src="/app.js?v=1.1.1" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "PasteSlip",
     "applicationCategory": "UtilitiesApplication",
+    "softwareVersion": "1.1.1",
     "operatingSystem": "macOS 13 or later",
     "url": "https://pasteslip.com/",
     "downloadUrl": "https://pasteslip.com/downloads/PasteSlip.dmg",
@@ -44,66 +46,58 @@
 <body>
   <header class="shell header">
     <a class="brand" href="/" aria-label="PasteSlip home"><img src="/icon-256.png" alt="" width="40" height="40">PasteSlip</a>
-    <nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#install">Install help</a></nav>
+    <nav aria-label="Main navigation"><a href="#shortcuts">Shortcuts</a><a href="#install">Install help</a></nav>
   </header>
   <main class="shell">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="product-type">Clipboard history for Mac</p>
         <h1 id="hero-title">Copy it once.<br>Paste it <em>again.</em></h1>
-        <p class="intro">Copy a link, then an address. PasteSlip keeps both in your Mac’s menu bar, ready to paste.</p>
-        <a class="download" href="/downloads/PasteSlip.dmg" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download for Mac</a>
-        <p class="compatibility">macOS 13 or later <span aria-hidden="true">·</span> <a href="#first-open">Why macOS may block this preview</a></p>
+        <p class="intro">Find the text, links and images you copied earlier. Pick one and paste it right where you’re working.</p>
+        <a class="download" href="/downloads/PasteSlip.dmg?v=1.1.1-3" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download for Mac</a>
+        <p class="compatibility"><strong>v1.1.1</strong><span>macOS 13+</span><span>Apple silicon &amp; Intel</span></p>
+        <a class="preview-help" href="#first-open">First-open help for this preview</a>
       </div>
-      <figure class="demo" aria-label="Interactive clipboard example">
-        <div class="desktop">
-          <div class="demo-window" id="clipboard">
-            <div class="window-heading"><img src="/icon-256.png" alt="" width="24" height="24"><strong>PasteSlip</strong><span class="demo-badge">Demo</span></div>
-            <label class="search" hidden><svg aria-hidden="true"><use href="/icons.svg#search"/></svg><input type="search" id="search" placeholder="Search your clipboard" aria-label="Search the sample clipboard" autocomplete="off" spellcheck="false"></label>
-            <div class="clip-group">
-              <h2>Recent copies</h2>
-              <ul>
-                <li><button type="button" class="clip" disabled><span class="type-icon"><svg aria-hidden="true"><use href="/icons.svg#location"/></svg></span><span class="clip-label">18 Orchard Lane</span></button></li>
-                <li><button type="button" class="clip" disabled><span class="type-icon"><svg aria-hidden="true"><use href="/icons.svg#text"/></svg></span><span class="clip-label">See you at the café at 10!</span></button></li>
-                <li><button type="button" class="clip" disabled><img class="clip-thumb" src="/preview-demo.svg" alt="" width="30" height="30"><span class="clip-label">Green wallpaper</span></button></li>
-              </ul>
-            </div>
-            <div class="clip-group pins">
-              <h2><svg aria-hidden="true"><use href="/icons.svg#pin"/></svg>Pinned</h2>
-              <ul><li><button type="button" class="clip" disabled><span class="type-icon"><svg aria-hidden="true"><use href="/icons.svg#link"/></svg></span><span class="clip-label">pabloio.com</span></button></li></ul>
-            </div>
-            <p class="empty" hidden>No matching copies.</p>
-            <span class="sr-only" role="status" id="search-status"></span>
-          </div>
-          <div class="demo-window note" id="note" role="group" aria-labelledby="note-title" hidden>
-            <div class="window-heading"><svg aria-hidden="true"><use href="/icons.svg#note"/></svg><strong id="note-title">Sample note</strong><span class="demo-badge">Demo</span></div>
-            <p class="note-label" id="note-result">You pasted</p>
-            <div class="pasted" id="pasted"></div>
-            <button type="button" class="back" aria-describedby="note-result pasted"><span aria-hidden="true">← </span>Back to clipboard</button>
-          </div>
+      <figure class="demo" aria-label="PasteSlip product demo">
+        <div class="player">
+          <video id="demo" controls muted playsinline preload="none" poster="/media/pasteslip-1.1.1-demo.jpg"
+                 aria-label="PasteSlip demo" aria-describedby="demo-caption demo-description">
+            <source src="/media/pasteslip-1.1.1-demo.mp4" type="video/mp4">
+            <a href="/media/pasteslip-1.1.1-demo.mp4">Watch the PasteSlip demo</a>
+          </video>
+          <button class="play-demo" type="button" aria-controls="demo" hidden>
+            <span class="play-pill"><span class="play-icon" aria-hidden="true"></span>Play demo</span>
+          </button>
         </div>
-        <figcaption class="demo-hint" hidden>Try it here. Choose a sample to paste it into a note.</figcaption>
+        <figcaption id="demo-caption">Find a saved address and paste it into a note.</figcaption>
+        <p id="demo-description" hidden>PasteSlip opens over a note. Typing “orch” finds the copied studio address. Pressing Return inserts it on the delivery address line.</p>
       </figure>
     </section>
-    <section class="features" id="how" aria-labelledby="how-title">
-      <h2 id="how-title">How it works</h2>
-      <div class="feature-grid">
-        <article><svg aria-hidden="true"><use href="/icons.svg#history"/></svg><h3>Find a past copy</h3><p>Click PasteSlip in your menu bar to see recent text, links and images. Choose one to paste it.</p></article>
-        <article><svg aria-hidden="true"><use href="/icons.svg#pin"/></svg><h3>Keep a favorite</h3><p>Pin the address or reply you use all the time. It stays within reach as new copies come in.</p></article>
-        <article><svg aria-hidden="true"><use href="/icons.svg#lock"/></svg><h3>Keep it on your Mac</h3><p>Your clipboard history stays on your computer. You can use PasteSlip offline without an account.</p></article>
+    <section class="shortcuts" id="how" aria-labelledby="shortcuts">
+      <div class="section-intro">
+        <h2 id="shortcuts">Keyboard shortcuts</h2>
+        <p>Click the clipboard in your menu bar or open it from the keyboard. You can change these shortcuts in <strong>Preferences → Shortcuts</strong>.</p>
       </div>
+      <dl class="key-list">
+        <div><dt>Open clipboard history</dt><dd aria-label="Shift Command C"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
+        <div><dt>Pin or unpin a clip</dt><dd aria-label="Command P"><kbd>⌘</kbd><kbd>P</kbd></dd></div>
+        <div><dt>Paste a recent clip</dt><dd aria-label="Shift Command and a number from 1 to 9"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>1–9</kbd></dd></div>
+        <div><dt>Paste a pinned clip</dt><dd aria-label="Shift Command and the pin’s letter"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>letter</kbd></dd></div>
+      </dl>
     </section>
     <section class="install" id="install" aria-labelledby="install-title">
-      <div><h2 id="install-title">Install help</h2><p>For Macs with Apple silicon or Intel, running macOS Ventura 13 or later.</p></div>
+      <div class="section-intro">
+        <h2 id="install-title">Install PasteSlip</h2>
+        <p>Your clipboard history stays on your Mac. PasteSlip works offline and opens from your menu bar.</p>
+      </div>
       <div class="instructions">
-        <h3>Getting started</h3>
         <ol>
-          <li><a href="/downloads/PasteSlip.dmg" download="PasteSlip.dmg">Download PasteSlip</a>, then double-click <strong>PasteSlip.dmg</strong> in your Downloads folder.</li>
-          <li>Drag PasteSlip into the Applications folder.</li>
-          <li>Open PasteSlip from Applications. Look for the clipboard in your Mac’s menu bar.</li>
+          <li><a href="/downloads/PasteSlip.dmg?v=1.1.1-3" download="PasteSlip.dmg">Download version 1.1.1</a> and open the disk image.</li>
+          <li>Drag <strong>PasteSlip</strong> into <strong>Applications</strong>.</li>
+          <li>Open PasteSlip, copy some text, then press <strong>⇧⌘C</strong> to find it.</li>
         </ol>
-        <p class="first-open" id="first-open">Apple hasn’t notarized this preview, so macOS can block it on first open. <a href="https://support.apple.com/en-us/102445">Read Apple’s first-open guidance.</a></p>
-        <details><summary>Why does PasteSlip ask for permissions?</summary><p>Clipboard access lets PasteSlip remember new copies. Accessibility lets it paste a selected item into the app you’re using. You can also paste the selected item yourself with <kbd>⌘V</kbd>. If you use the screenshot option, macOS also asks for screen recording access.</p></details>
+        <p class="first-open" id="first-open">Apple hasn’t notarized this preview, so macOS can block it on first open. <a href="https://support.apple.com/en-us/102445">Apple’s first-open guidance</a></p>
+        <details><summary>Which permissions does PasteSlip use?</summary><p>Clipboard access lets PasteSlip remember new copies. Accessibility lets it paste a clip at your cursor. You can also paste it yourself with ⌘V. Screen Recording is used for the optional screenshot command.</p></details>
       </div>
     </section>
   </main>
