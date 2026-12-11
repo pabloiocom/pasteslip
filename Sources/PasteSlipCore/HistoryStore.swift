@@ -112,6 +112,18 @@ public final class HistoryStore {
         return available.randomElement()
     }
 
+    @discardableResult
+    public func setShortcutLetter(_ letter: String, for id: UUID) -> Bool {
+        let key = letter.lowercased()
+        guard key.count == 1, Self.shortcutLetterPool.contains(key),
+              let index = items.firstIndex(where: { $0.id == id && $0.pinned }),
+              !items.contains(where: { $0.id != id && $0.shortcutLetter == key })
+        else { return false }
+        items[index].shortcutLetter = key
+        save()
+        return true
+    }
+
     public func item(withShortcutLetter letter: String) -> ClipItem? {
         items.first { $0.shortcutLetter == letter.lowercased() }
     }

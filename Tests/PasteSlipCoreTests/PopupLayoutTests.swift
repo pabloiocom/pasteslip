@@ -28,6 +28,15 @@ final class PopupLayoutTests: XCTestCase {
         XCTAssertEqual(panes.panelHeight, header + 300 + chrome)
     }
 
+    func testPinsOnlyStartDirectlyUnderHeader() {
+        for pinContent: CGFloat in [28, 2000] {
+            let panes = panes(history: 0, pins: pinContent)
+            XCTAssertEqual(panes.historyHeight, 0)
+            XCTAssertEqual(panes.pinHeight, panes.listHeight)
+            XCTAssertEqual(panes.panelHeight, min(800, header + divider + pinContent + chrome))
+        }
+    }
+
     func testEverythingFitsSoNeitherPaneScrolls() {
         let panes = panes(history: 200, pins: 100)
         XCTAssertEqual(panes.panelHeight, header + 200 + 100 + divider + chrome)

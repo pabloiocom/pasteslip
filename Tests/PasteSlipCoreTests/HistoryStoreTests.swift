@@ -90,6 +90,23 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertNil(store.items[0].shortcutLetter)
     }
 
+    func testCustomPinLetterPersistsAndRejectsConflicts() {
+        let store = makeStore()
+        let first = store.add(.text("first"))
+        let second = store.add(.text("second"))
+        store.togglePin(first.id)
+        XCTAssertTrue(store.setShortcutLetter("M", for: first.id))
+        XCTAssertFalse(store.setShortcutLetter("B", for: second.id))
+        store.togglePin(second.id)
+        XCTAssertFalse(store.setShortcutLetter("M", for: second.id))
+        XCTAssertFalse(store.setShortcutLetter("q", for: first.id))
+        XCTAssertFalse(store.setShortcutLetter("ab", for: first.id))
+        let reloaded = makeStore()
+        reloaded.load()
+        XCTAssertEqual(reloaded.item(withShortcutLetter: "m")?.id, first.id)
+        XCTAssertEqual(reloaded.items.compactMap(\.shortcutLetter).count, 2)
+    }
+
     func testShortcutLettersAreUniqueAndNeverReserved() {
         let store = makeStore()
         for i in 0..<24 {

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         terminateIfAlreadyRunning()
         Settings.registerDefaults()
+        PopupAppearance.applyMode()
 
         let supportDir = FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -32,21 +33,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         watcher.start()
 
-        hotkey.register(id: 1, keyCode: UInt32(kVK_ANSI_C), modifiers: UInt32(cmdKey | shiftKey)) { [weak self] in
-            self?.popup.toggle(under: nil)
-        }
-        hotkey.register(id: 2, keyCode: UInt32(kVK_ANSI_3), modifiers: UInt32(cmdKey | shiftKey | optionKey)) { [weak self] in
-            ScreenCapturer.captureActiveDisplay { [weak self] in
-                self?.watcher.checkNow()
+        hotkey.onPress = { [weak self] action in
+            switch action {
+            case .openHistory: self?.popup.toggle(under: nil)
+            case .captureDisplay: self?.captureDisplay()
+            default: break
             }
         }
+        ShortcutSettings.shared.installGlobals = { [weak self] bindings in try self?.hotkey.update(bindings) }
+        ShortcutSettings.shared.activateGlobals()
+        NotificationCenter.default.addObserver(self, selector: #selector(shortcutsChanged),
+                                               name: ShortcutSettings.didChange, object: nil)
 
         statusController = StatusItemController(popup: popup, store: store, preferences: preferences) { [weak self] in
-            ScreenCapturer.captureActiveDisplay { [weak self] in
-                self?.watcher.checkNow()
-            }
+            self?.captureDisplay()
         }
         buildMainMenu()
+    }
+
+    private func captureDisplay() {
+        ScreenCapturer.captureActiveDisplay { [weak self] in self?.watcher.checkNow() }
+    }
+
+    @objc private func shortcutsChanged() {
+        buildMainMenu()
+        popup.reloadIfVisible()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { popup.show(under: popup.statusButton) }
+        return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -60,8 +76,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Quit PasteSlip",
-                        action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = appMenu.addItem(withTitle: "Quit PasteSlip",
+                                   action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        ShortcutSettings.shared.apply(.quit, to: quit)
         appItem.submenu = appMenu
         mainMenu.addItem(appItem)
 

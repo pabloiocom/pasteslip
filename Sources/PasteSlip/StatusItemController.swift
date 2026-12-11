@@ -46,14 +46,17 @@ final class StatusItemController: NSObject {
 
         let openItem = NSMenuItem(title: "Open Clipboard History", action: #selector(openPopup), keyEquivalent: "")
         openItem.target = self
+        ShortcutSettings.shared.apply(.openHistory, to: openItem)
         menu.addItem(openItem)
 
-        let captureItem = NSMenuItem(title: "Capture Active Display (⌥⇧⌘3)", action: #selector(captureDisplay), keyEquivalent: "")
+        let captureItem = NSMenuItem(title: "Capture Active Display", action: #selector(captureDisplay), keyEquivalent: "")
         captureItem.target = self
+        ShortcutSettings.shared.apply(.captureDisplay, to: captureItem)
         menu.addItem(captureItem)
 
         let prefsItem = NSMenuItem(title: "Preferences…", action: #selector(openPreferences), keyEquivalent: "")
         prefsItem.target = self
+        ShortcutSettings.shared.apply(.preferences, to: prefsItem)
         menu.addItem(prefsItem)
         menu.addItem(.separator())
 
@@ -63,10 +66,12 @@ final class StatusItemController: NSObject {
 
         let clearAll = NSMenuItem(title: "Clear All History…", action: #selector(clearAllHistory), keyEquivalent: "")
         clearAll.target = self
+        ShortcutSettings.shared.apply(.clearAll, to: clearAll)
         menu.addItem(clearAll)
         menu.addItem(.separator())
 
-        let quit = NSMenuItem(title: "Quit PasteSlip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit PasteSlip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        ShortcutSettings.shared.apply(.quit, to: quit)
         menu.addItem(quit)
 
         statusItem.menu = menu

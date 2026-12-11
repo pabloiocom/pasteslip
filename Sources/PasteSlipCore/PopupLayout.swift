@@ -29,7 +29,7 @@ public enum PopupLayout {
     }
 
     /// - Parameters:
-    ///   - historyContent: total height of the history rows (items + footer actions).
+    ///   - historyContent: total height of the history rows, zero when only pins match.
     ///   - pinContent: total height of the pinned rows, 0 when nothing is pinned.
     ///   - headerHeight: the search-field strip.
     ///   - dividerHeight: the "PINNED" divider row above the pinned rows.

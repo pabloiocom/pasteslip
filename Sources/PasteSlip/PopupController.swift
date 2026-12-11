@@ -10,74 +10,37 @@ final class ClipPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        // Caps Lock (and numpad/function flags) ride along on every key event;
-        // exact comparisons must not see them or all shortcuts go dead.
-        let flags = event.modifierFlags
-            .intersection(.deviceIndependentFlagsMask)
-            .subtracting([.capsLock, .numericPad, .function])
-        let chars = event.charactersIgnoringModifiers?.lowercased() ?? ""
-
-        // ⌘1–9 and ⇧⌘1–9 → quick paste. Digits come
-        // from key codes because shift changes the character.
-        if flags == [.command] || flags == [.command, .shift] {
-            if let digit = Self.digit(for: event.keyCode) {
-                popup?.choose(quickIndex: digit - 1)
-                return true
-            }
-        }
-
-        if flags == [.command, .shift], chars.count == 1, chars >= "a", chars <= "z" {
-            if popup?.choosePinned(letter: chars) == true { return true }
-        }
-
-        if flags == [.command] {
-            switch chars {
-            case "p":
-                popup?.togglePinSelected()
-                return true
-            case ",":
-                popup?.openPreferences()
-                return true
-            case "q":
-                NSApp.terminate(nil)
-                return true
-            default:
-                break
-            }
-            if event.keyCode == 51 { // ⌘⌫
-                popup?.deleteSelected()
-                return true
-            }
-        }
-
-        if flags == [.command, .shift, .option], event.keyCode == 51 { // ⌥⇧⌘⌫
-            popup?.confirmClearAll()
+        let shortcuts = ShortcutSettings.shared
+        if let index = shortcuts.quickIndex(for: event) {
+            popup?.choose(quickIndex: index)
             return true
         }
-
-        return super.performKeyEquivalent(with: event)
-    }
-
-    private static func digit(for keyCode: UInt16) -> Int? {
-        switch keyCode {
-        case 18, 83: return 1
-        case 19, 84: return 2
-        case 20, 85: return 3
-        case 21, 86: return 4
-        case 23, 87: return 5
-        case 22, 88: return 6
-        case 26, 89: return 7
-        case 28, 91: return 8
-        case 25, 92: return 9
-        default: return nil
+        if let letter = shortcuts.pinnedLetter(for: event), popup?.choosePinned(letter: letter) == true {
+            return true
         }
+        switch shortcuts.command(for: event) {
+        case .togglePin: popup?.togglePinSelected()
+        case .preferences: popup?.openPreferences()
+        case .quit: NSApp.terminate(nil)
+        case .deleteItem: popup?.deleteSelected()
+        case .clearAll: popup?.confirmClearAll()
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
     }
 }
 
 /// Table view whose selection follows the mouse, like a real menu.
 final class HoverTableView: NSTableView {
+    var menuForRow: ((Int) -> NSMenu?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let index = row(at: convert(event.locationInWindow, from: nil))
+        return menuForRow?(index) ?? super.menu(for: event)
+    }
+
     /// Focus must stay on the search field at all times — a stray click (e.g.
-    /// on a separator) must not steal typing/Return/Escape handling.
+    /// on an empty row) must not steal typing/Return/Escape handling.
     override var acceptsFirstResponder: Bool { false }
 
     override init(frame frameRect: NSRect) {
@@ -167,53 +130,10 @@ final class MenuRowCell: NSTableCellView {
     }
 }
 
-final class SeparatorCell: NSView {
-    static let identifier = NSUserInterfaceItemIdentifier("SeparatorCell")
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        let line = NSBox()
-        line.boxType = .separator
-        line.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(line)
-        NSLayoutConstraint.activate([
-            line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            line.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            line.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-}
-
 final class PopupController: NSObject {
-    private enum FooterAction {
-        case clearAll, preferences, about, quit
-
-        var title: String {
-            switch self {
-            case .clearAll: return "Clear all"
-            case .preferences: return "Preferences…"
-            case .about: return "About"
-            case .quit: return "Quit"
-            }
-        }
-
-        var shortcut: String? {
-            switch self {
-            case .clearAll: return "⌥⇧⌘ ⌫"
-            case .preferences: return "⌘ ,"
-            case .about: return nil
-            case .quit: return "⌘ Q"
-            }
-        }
-    }
-
     private enum Row {
         case item(ClipItem, quickIndex: Int?)
         case empty(String)
-        case separator
-        case action(FooterAction)
     }
 
     /// The popup is two lists: scrolling history on top, pins fixed in the
@@ -227,7 +147,7 @@ final class PopupController: NSObject {
     private let preferences: PreferencesWindowController
 
     private let panel: ClipPanel
-    private let effect = NSVisualEffectView()
+    private let effect = PopupMaterialView(frame: .zero)
     private let titleLabel = NSTextField(labelWithString: "PasteSlip")
     private let searchField = NSSearchField()
     private let tableView = HoverTableView()
@@ -261,7 +181,8 @@ final class PopupController: NSObject {
     private let pinHeaderHeight: CGFloat = 22
     /// Padding below the list — the only chrome under the panes.
     private let bottomInset: CGFloat = 8
-    private let standardRowHeight: CGFloat = 28
+    private var standardRowHeight = PopupAppearance.spacing.rowHeight
+    private var selectionColor = PopupAppearance.color(for: .selection)
 
     init(store: HistoryStore, paster: Paster, preferences: PreferencesWindowController) {
         self.store = store
@@ -276,6 +197,23 @@ final class PopupController: NSObject {
         super.init()
         panel.popup = self
         buildUI()
+        NotificationCenter.default.addObserver(self, selector: #selector(appearanceChanged),
+                                               name: PopupAppearance.didChange, object: nil)
+    }
+
+    @objc private func appearanceChanged() {
+        selectionColor = PopupAppearance.color(for: .selection)
+        for table in [tableView, pinTableView] {
+            table.enumerateAvailableRowViews { row, _ in
+                (row as? PaletteSelectionRow)?.selectionColor = self.selectionColor
+            }
+        }
+
+        let height = PopupAppearance.spacing.rowHeight
+        if standardRowHeight != height {
+            standardRowHeight = height
+            reloadIfVisible()
+        }
     }
 
     deinit {
@@ -318,8 +256,18 @@ final class PopupController: NSObject {
         searchField.delegate = self
         searchField.translatesAutoresizingMaskIntoConstraints = false
 
+        let preferencesButton = headerButton(symbol: "gearshape", label: "Preferences",
+                                             action: #selector(openPreferences))
+        let moreButton = headerButton(symbol: "ellipsis.circle", label: "More actions",
+                                      action: #selector(showMoreActions(_:)))
+        let actions = NSStackView(views: [preferencesButton, moreButton])
+        actions.spacing = 2
+        actions.translatesAutoresizingMaskIntoConstraints = false
+
         configure(table: tableView, in: scrollView)
         configure(table: pinTableView, in: pinScrollView)
+
+        pinTableView.menuForRow = { [weak self] row in self?.pinShortcutMenu(for: row) }
 
         // The pinned strip: a hairline labelled PINNED, then the pins.
         pinContainer.translatesAutoresizingMaskIntoConstraints = false
@@ -341,6 +289,7 @@ final class PopupController: NSObject {
 
         effect.addSubview(titleLabel)
         effect.addSubview(searchField)
+        effect.addSubview(actions)
         effect.addSubview(scrollView)
         effect.addSubview(pinContainer)
 
@@ -359,7 +308,9 @@ final class PopupController: NSObject {
 
             searchField.topAnchor.constraint(equalTo: effect.topAnchor, constant: 10),
             searchField.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 10),
-            searchField.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -12),
+            actions.leadingAnchor.constraint(equalTo: searchField.trailingAnchor, constant: 6),
+            actions.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
+            actions.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -10),
             searchField.heightAnchor.constraint(equalToConstant: 28),
 
             scrollView.topAnchor.constraint(equalTo: effect.topAnchor, constant: headerHeight),
@@ -394,6 +345,22 @@ final class PopupController: NSObject {
                 name: NSView.boundsDidChangeNotification, object: pane.contentView
             )
         }
+    }
+
+    private func headerButton(symbol: String, label: String, action: Selector) -> NSButton {
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)!
+        let button = NSButton(image: image, target: self, action: action)
+        button.bezelStyle = .toolbar
+        button.isBordered = false
+        button.imagePosition = .imageOnly
+        button.contentTintColor = .secondaryLabelColor
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: 26),
+            button.heightAnchor.constraint(equalToConstant: 28),
+        ])
+        return button
     }
 
     private func configure(table: HoverTableView, in scroll: NSScrollView) {
@@ -431,8 +398,6 @@ final class PopupController: NSObject {
         if history.isEmpty, pinned.isEmpty {
             history.append(.empty(store.items.isEmpty ? "Copy something to get started" : "No matches"))
         }
-        if !history.isEmpty { history.append(.separator) }
-        history += [.action(.clearAll), .action(.preferences), .action(.about), .action(.quit)]
 
         historyRows = history
         pinRows = pinned.map { .item($0, quickIndex: nil) }
@@ -443,10 +408,8 @@ final class PopupController: NSObject {
 
     private func height(of row: Row) -> CGFloat {
         switch row {
-        case .item(let item, _): return item.kind == .image ? 56 : standardRowHeight
+        case .item(let item, _): return item.kind == .image ? standardRowHeight + 28 : standardRowHeight
         case .empty: return 36
-        case .separator: return 11
-        case .action: return standardRowHeight
         }
     }
 
@@ -632,9 +595,7 @@ final class PopupController: NSObject {
         activePane = .history
     }
 
-    /// Default selection lands on the first ITEM only — history first, then
-    /// pins. With zero matching items nothing is selected: Enter must never
-    /// default onto "Clear all".
+    /// Select the first matching clip, preferring history over pins.
     private func selectFirstItemRow() {
         for pane in [Pane.history, .pins] {
             if let first = rows(in: pane).firstIndex(where: {
@@ -667,31 +628,58 @@ final class PopupController: NSObject {
         let row = clicked.clickedRow
         let paneRows = rows(in: clickedPane)
         guard row >= 0, row < paneRows.count else { return }
-        activate(row: paneRows[row])
+        if case .item(let item, _) = paneRows[row] { choose(item: item) }
     }
 
     func chooseSelected() {
-        guard let row = selectedRowContent else { return }
-        activate(row: row)
+        if let item = selectedItem { choose(item: item) }
     }
 
-    private func activate(row: Row) {
-        switch row {
-        case .item(let item, _):
-            choose(item: item)
-        case .separator, .empty:
-            break
-        case .action(.clearAll):
-            confirmClearAll()
-        case .action(.preferences):
-            openPreferences()
-        case .action(.about):
-            hide()
-            NSApp.activate(ignoringOtherApps: true)
-            NSApp.orderFrontStandardAboutPanel(nil)
-        case .action(.quit):
-            NSApp.terminate(nil)
+    private func pinShortcutMenu(for row: Int) -> NSMenu? {
+        guard pinRows.indices.contains(row), case .item(let clip, _) = pinRows[row] else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let heading = menu.addItem(withTitle: "Shortcut Letter", action: nil, keyEquivalent: "")
+        heading.isEnabled = false
+        for letter in HistoryStore.shortcutLetterPool.map(String.init) {
+            let item = menu.addItem(withTitle: letter.uppercased(),
+                                    action: #selector(changePinLetter(_:)), keyEquivalent: "")
+            item.representedObject = clip.id
+            item.target = self
+            item.state = clip.shortcutLetter == letter ? .on : .off
+            item.isEnabled = item.state == .on || store.item(withShortcutLetter: letter) == nil
         }
+        return menu
+    }
+
+    @objc private func changePinLetter(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID,
+              store.setShortcutLetter(sender.title, for: id) else { return }
+        refilter(searchField.stringValue, keeping: id)
+    }
+
+    @objc private func showMoreActions(_ sender: NSButton) {
+        let menu = NSMenu()
+        let about = menu.addItem(withTitle: "About PasteSlip",
+                                 action: #selector(showAbout), keyEquivalent: "")
+        about.target = self
+        let clear = menu.addItem(withTitle: "Clear All History…",
+                                 action: #selector(confirmClearAll), keyEquivalent: "")
+        clear.target = self
+        ShortcutSettings.shared.apply(.clearAll, to: clear)
+        menu.addItem(.separator())
+        let quit = menu.addItem(withTitle: "Quit PasteSlip",
+                                action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        quit.target = NSApp
+        ShortcutSettings.shared.apply(.quit, to: quit)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY - 4), in: sender)
+        if panel.isKeyWindow { panel.makeFirstResponder(searchField) }
+    }
+
+    @objc private func showAbout() {
+        hide()
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(nil)
     }
 
     func choose(quickIndex: Int) {
@@ -754,12 +742,12 @@ final class PopupController: NSObject {
         updatePreview()
     }
 
-    func openPreferences() {
+    @objc func openPreferences() {
         hide()
         preferences.show()
     }
 
-    func confirmClearAll() {
+    @objc func confirmClearAll() {
         hide()
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
@@ -799,10 +787,8 @@ final class PopupController: NSObject {
     }
 
     private func isSelectable(_ row: Row) -> Bool {
-        switch row {
-        case .item, .action: return true
-        case .separator, .empty: return false
-        }
+        if case .item = row { return true }
+        return false
     }
 
     // MARK: - Images
@@ -952,6 +938,14 @@ extension PopupController: NSTableViewDataSource, NSTableViewDelegate {
         rows(in: pane(of: tableView)).count
     }
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        let view = tableView.makeView(withIdentifier: PaletteSelectionRow.reuseID, owner: self) as? PaletteSelectionRow
+            ?? PaletteSelectionRow(frame: .zero)
+        view.identifier = PaletteSelectionRow.reuseID
+        view.selectionColor = selectionColor
+        return view
+    }
+
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
         let paneRows = rows(in: pane(of: tableView))
         guard row < paneRows.count else { return standardRowHeight }
@@ -983,21 +977,13 @@ extension PopupController: NSTableViewDataSource, NSTableViewDelegate {
         let paneRows = rows(in: pane(of: tableView))
         guard row < paneRows.count else { return nil }
         switch paneRows[row] {
-        case .separator:
-            let cell = tableView.makeView(withIdentifier: SeparatorCell.identifier, owner: self) as? SeparatorCell
-                ?? {
-                    let view = SeparatorCell(frame: .zero)
-                    view.identifier = SeparatorCell.identifier
-                    return view
-                }()
-            return cell
         case .item(let item, let quickIndex):
             let cell = menuRowCell(for: tableView)
             let shortcut: String?
             if let quickIndex {
-                shortcut = "⇧⌘ \(quickIndex + 1)"
+                shortcut = ShortcutSettings.shared.display(for: .quickPaste, suffix: String(quickIndex + 1))
             } else if let letter = item.shortcutLetter {
-                shortcut = "⇧⌘ \(letter.uppercased())"
+                shortcut = ShortcutSettings.shared.display(for: .pinnedPaste, suffix: letter.uppercased())
             } else {
                 shortcut = nil
             }
@@ -1012,10 +998,6 @@ extension PopupController: NSTableViewDataSource, NSTableViewDelegate {
             let cell = menuRowCell(for: tableView)
             cell.configure(title: message, shortcut: nil, thumbnail: nil,
                            titleColor: .secondaryLabelColor)
-            return cell
-        case .action(let action):
-            let cell = menuRowCell(for: tableView)
-            cell.configure(title: action.title, shortcut: action.shortcut, thumbnail: nil)
             return cell
         }
     }

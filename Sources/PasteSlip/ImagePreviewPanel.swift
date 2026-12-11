@@ -28,7 +28,7 @@ final class ImagePreviewPanel {
         backing: .buffered,
         defer: true
     )
-    private let effect = NSVisualEffectView()
+    private let effect = PopupMaterialView(frame: .zero)
     private let imageView = NSImageView()
     private let captionLabel = NSTextField(labelWithString: "")
     private var imageWidth: NSLayoutConstraint!
