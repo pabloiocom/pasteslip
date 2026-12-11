@@ -37,11 +37,9 @@ h1 em { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, 
 .compatibility { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .45rem; color: var(--muted); margin: 13px 0 5px; font-size: .82rem; line-height: 1.5; }
 .compatibility span::before { content: "·"; padding-right: .45rem; }
 .preview-help, figcaption { color: var(--muted); font-size: .84rem; line-height: 1.5; }
-.demo { min-width: 0; }
-.player { position: relative; overflow: hidden; border-radius: 16px; background: #e2eae4; box-shadow: 0 0 0 1px #173a2d22, 0 12px 34px -18px #173a2d4d; }
-video { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: contain; }
-video:focus-visible { outline-offset: -4px; }
-figcaption { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-top: 10px; }
+.demo { width: min(100%, 470px); min-width: 0; justify-self: center; }
+.demo video { display: block; width: 100%; height: auto; background: var(--paper); }
+.demo figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 2.7% 0; }
 .demo-toggle { flex: none; min-height: 36px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 20px; background: transparent; color: var(--green); font-size: .82rem; font-weight: 600; cursor: pointer; }
 .demo-toggle:hover { background: #eff3eb; }
 .comparison { border-top: 1px solid var(--line); padding-block: clamp(36px, 4vw, 60px); }
@@ -97,6 +95,11 @@ kbd { display: grid; place-items: center; border: 1px solid #d5d9d2; border-bott
   .brand { gap: 4px; font-size: 21px; }
   .brand img { width: 34px; height: 34px; }
   .header nav { gap: 17px; font-size: .84rem; }
-  .player { border-radius: 12px; }
   .demo-toggle { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .demo { width: calc(100% + 16px); }
+}
+@media (max-width: 360px) {
+  .hero h1 { font-size: 13.5vw; }
 }

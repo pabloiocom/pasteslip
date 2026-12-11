@@ -2,8 +2,6 @@ const video = document.querySelector('#demo');
 const toggle = document.querySelector('.demo-toggle');
 
 if (video && toggle && typeof video.play === 'function') {
-  const mobile = video.querySelector('source[media]');
-  if (mobile && window.matchMedia(mobile.media).matches) video.poster = mobile.dataset.poster;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let inView = false;
   let playbackChoice = null;
@@ -32,6 +30,7 @@ if (video && toggle && typeof video.play === 'function') {
   }
 
   toggle.hidden = false;
+  video.controls = false;
   toggle.addEventListener('click', () => {
     playbackChoice = video.paused;
     if (playbackChoice && !inView) {
@@ -48,7 +47,7 @@ if (video && toggle && typeof video.play === 'function') {
     updateButton();
   });
   video.addEventListener('pause', () => {
-    // Preserve pauses from native controls as well as the caption button.
+    // Keep pauses made through system media controls when the video returns.
     if (!automaticPause && video.paused) playbackChoice = false;
     pausedAt = video.currentTime;
     automaticPause = false;
