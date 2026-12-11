@@ -44,6 +44,20 @@ final class ShortcutBindingsTests: XCTestCase {
         XCTAssertNil(ShortcutBindings.digit(for: 29)) // 0
     }
 
+    func testLayoutDefaultsStayDeviceLocalWhenSavingAndResetting() throws {
+        var bindings = ShortcutBindings()
+        bindings.setDefaultKeyCode(0, for: .quit) // Q on AZERTY
+        XCTAssertEqual(bindings[.quit], .init(0, .command))
+        bindings[.quit] = .init(5, [.control, .command])
+        let data = try JSONEncoder().encode(bindings)
+        var restored = try JSONDecoder().decode(ShortcutBindings.self, from: data)
+        XCTAssertEqual(restored[.quit], bindings[.quit])
+        restored.reset()
+        XCTAssertEqual(restored[.quit], ShortcutAction.quit.original)
+        bindings.reset()
+        XCTAssertEqual(bindings[.quit], .init(0, .command))
+    }
+
     func testOverridesSurviveRelaunchAndCanBeReset() throws {
         var bindings = ShortcutBindings()
         bindings[.quit] = .init(31, [.control, .option])

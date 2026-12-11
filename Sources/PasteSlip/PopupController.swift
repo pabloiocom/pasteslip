@@ -10,6 +10,17 @@ final class ClipPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        performShortcut(event) || super.performKeyEquivalent(with: event)
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        // AppKit doesn't route every Option-only combination through menu
+        // equivalents. Handle those key-downs before the search field types.
+        if event.type == .keyDown, performShortcut(event) { return }
+        super.sendEvent(event)
+    }
+
+    private func performShortcut(_ event: NSEvent) -> Bool {
         let shortcuts = ShortcutSettings.shared
         if let index = shortcuts.quickIndex(for: event) {
             popup?.choose(quickIndex: index)
@@ -24,7 +35,7 @@ final class ClipPanel: NSPanel {
         case .quit: NSApp.terminate(nil)
         case .deleteItem: popup?.deleteSelected()
         case .clearAll: popup?.confirmClearAll()
-        default: return super.performKeyEquivalent(with: event)
+        default: return false
         }
         return true
     }
