@@ -215,11 +215,21 @@ def check_film():
         require(video.get("pix_fmt") == "yuv420p", f"{src}: expected widely supported yuv420p")
         duration = float(info["format"]["duration"])
         require(duration > 0 and video["width"] > 0 and video["height"] > 0, f"{src}: empty movie")
+        sound = [s for s in info["streams"] if s["codec_type"] == "audio"]
+        if any("sound" in a.get("class", "").split() for t, a in page.tags if t == "button"):
+            require("muted" in videos[0], "The demo must start quietly")
+            require(len(sound) == 1 and sound[0]["codec_name"] == "aac", "Missing AAC soundtrack")
+            require(abs(float(sound[0]["duration"]) - float(video["duration"])) < .05,
+                    "Sound and video do not end together")
+        movie = path.read_bytes()
+        require(0 < movie.find(b"moov") < movie.find(b"mdat"), "Missing fast-start MP4 metadata")
+        command(["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-f", "null", "-"])
         if len(sources) == 1:
             require(poster_stream["width"] * video["height"] == poster_stream["height"] * video["width"],
                     "Poster and movie aspect ratios differ")
         results.append({"path": src, "dimensions": [video["width"], video["height"]], "seconds": duration,
-                        "codec": video["codec_name"], "sha256": sha(path)})
+                        "codec": video["codec_name"], "fps": video["avg_frame_rate"],
+                        "audio": [s["codec_name"] for s in sound], "sha256": sha(path)})
     return {"sources": results, "poster": poster.name, "poster_sha256": sha(poster)}
 
 

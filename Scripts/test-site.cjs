@@ -41,6 +41,7 @@ async function exercise(browser, engine, url, width, height) {
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow');
   const video = p.locator('#demo');
   const toggle = p.locator('.demo-toggle');
+  const sound = p.locator('.sound');
   const slider = p.getByRole('slider', { name: 'Demo position' });
   await video.scrollIntoViewIfNeeded();
   await p.waitForFunction(() => {
@@ -57,6 +58,15 @@ async function exercise(browser, engine, url, width, height) {
   assert.equal(await toggle.getAttribute('aria-label'), 'Pause demo');
   await toggle.click();
   await p.waitForFunction(() => document.querySelector('#demo').paused);
+  // Test audio changes while paused, so the suite never plays a sound.
+  assert.equal(await sound.getAttribute('aria-label'), 'Unmute demo');
+  await sound.press('Enter');
+  assert(await video.evaluate(v => !v.muted && v.paused));
+  assert.equal(await sound.getAttribute('aria-label'), 'Mute demo');
+  await sound.click();
+  assert(await video.evaluate(v => v.muted && v.paused));
+  assert.equal(await sound.getAttribute('aria-label'), 'Unmute demo');
+  assert(await slider.evaluate(x => x.getBoundingClientRect().width >= 60));
   await slider.press('Home');
   await slider.press('ArrowRight');
   await p.waitForFunction(() => document.querySelector('#demo').currentTime < .1);
@@ -79,7 +89,7 @@ async function exercise(browser, engine, url, width, height) {
   await p.locator('footer').scrollIntoViewIfNeeded();
   await video.scrollIntoViewIfNeeded();
   assert(await video.evaluate((v, time) => v.paused && Math.abs(v.currentTime - time) < .15, paused));
-  await toggle.click();
+  await video.click();
   await p.waitForFunction(() => !document.querySelector('#demo').paused);
   await video.evaluate(v => { v.currentTime = v.duration - .35; });
   await p.waitForFunction(() => {
@@ -118,6 +128,7 @@ async function test(url, engine) {
     await p.goto(url);
     await p.waitForFunction(() => document.querySelector('#demo').readyState >= 1);
     assert(await p.locator('#demo').evaluate(v => v.paused && v.currentTime === 0));
+    assert(await p.locator('#demo').evaluate(v => v.muted && !v.autoplay));
     await p.getByRole('button', { name: 'Play demo' }).click();
     await p.waitForFunction(() => document.querySelector('#demo').currentTime > .1);
     const fallback = await browser.newPage({ javaScriptEnabled: false });

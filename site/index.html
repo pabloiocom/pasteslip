@@ -12,10 +12,10 @@
   <meta property="og:url" content="https://pasteslip.com/">
   <meta property="og:title" content="PasteSlip | Clipboard history for your Mac">
   <meta property="og:description" content="Find the links, text and photos you copied earlier. Your clipboard history stays on your Mac.">
-  <meta property="og:image" content="https://pasteslip.com/media/pasteslip-1.2-demo.jpg">
-  <meta property="og:image:alt" content="PasteSlip selecting an edited screenshot, a link and a note">
-  <link rel="stylesheet" href="/styles.css?v=1.2.0-4">
-  <script src="/app.js?v=1.2.0-4" defer></script>
+  <meta property="og:image" content="https://pasteslip.com/media/pasteslip-kyoto.jpg">
+  <meta property="og:image:alt" content="PasteSlip with a meeting time, a station platform and a Kyoto train ticket selected in order">
+  <link rel="stylesheet" href="/styles.css?v=kyoto">
+  <script src="/app.js?v=kyoto" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -61,20 +61,27 @@
         <a class="preview-help" href="#first-open">First time opening PasteSlip?</a>
       </div>
       <figure class="demo" aria-label="PasteSlip product demo">
-        <video id="demo" width="1200" height="864" controls muted playsinline loop preload="metadata"
-               poster="/media/pasteslip-1.2-demo.jpg" aria-label="Select and paste three clips" aria-describedby="demo-description">
-          <source src="/media/pasteslip-1.2-demo.mp4" type="video/mp4">
-          <a href="/media/pasteslip-1.2-demo.mp4">Watch the PasteSlip demo</a>
+        <video id="demo" width="1500" height="1080" controls muted playsinline loop preload="metadata"
+               poster="/media/pasteslip-kyoto.jpg" aria-label="Find a Kyoto ticket and paste three clips together" aria-describedby="demo-description">
+          <source src="/media/pasteslip-kyoto.mp4" type="video/mp4">
+          <a href="/media/pasteslip-kyoto.mp4">Watch the PasteSlip demo</a>
         </video>
         <figcaption class="player" hidden>
           <button class="demo-toggle" type="button" aria-controls="demo" aria-label="Play demo"></button>
           <input type="range" min="0" max="1000" value="0" aria-label="Demo position">
           <span class="time"></span>
+          <button class="sound" type="button" aria-controls="demo" aria-label="Unmute demo" title="Unmute demo">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+              <path class="silent" d="m16 10 5 5m0-5-5 5"/>
+              <path class="audible" d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/>
+            </svg>
+          </button>
           <button class="expand" type="button" aria-label="Full screen" aria-controls="demo">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
           </button>
         </figcaption>
-        <p id="demo-description" hidden>Search for an error code inside an earlier screenshot. Crop the image, cover the email address, then select the edited copy, the link and the note. Paste all three together.</p>
+        <p id="demo-description" hidden>Typing Kyoto finds the word inside a ticket screenshot copied earlier. Crop the ticket and cover the booking code. Select the meeting note, the platform and the edited ticket, then press Paste 3 clips. The optional soundtrack has music and sound effects, with no speech.</p>
       </figure>
     </section>
     <section class="comparison" id="compare" aria-labelledby="compare-title">

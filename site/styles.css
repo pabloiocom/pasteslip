@@ -52,6 +52,9 @@ h1 em { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, 
 .player button:hover { background: #d7f6e8; }
 .demo-toggle::before { content: ''; width: 0; height: 0; border: 7px solid transparent; border-right: 0; border-left: 11px solid; }
 .demo-toggle.playing::before { width: 5px; height: 14px; border: 0; border-inline: 4px solid; }
+.demo video:not([controls]) { cursor: pointer; border-radius: clamp(12px, 2vw, 22px); }
+.sound:not(.on) .audible, .sound.on .silent { display: none; }
+.player .sound svg { width: 21px; height: 21px; }
 .player svg { width: 17px; height: 17px; }
 .player input { flex: 1; min-width: 0; margin: 0; height: 36px; appearance: none; background: transparent; }
 .player input::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(to right, #16986c var(--played, 0%), var(--line) var(--played, 0%)); border-radius: 2px; }
@@ -115,7 +118,8 @@ ol li::before { content: counter(step); counter-increment: step; position: absol
   .download { min-height: 49px; font-size: 1.05rem; padding: 12px 20px; }
   .compatibility { font-size: .79rem; }
   .demo { margin-inline: -12px; }
-  .player { margin-inline: 3%; gap: 5px; }
+  .player { margin-inline: 3%; gap: 4px; }
+  .player button { width: 40px; height: 44px; }
   .comparison h2 { margin-bottom: 18px; font-size: 1.94rem; }
   .comparison-table th, .comparison-table td { font-size: .84rem; padding: 10px 2px; }
   .comparison-table thead th { font-size: .8rem; }

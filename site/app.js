@@ -5,6 +5,7 @@ if (video && toggle && typeof video.play === 'function') {
   const player = document.querySelector('.player');
   const seek = player.querySelector('input');
   const time = player.querySelector('.time');
+  const sound = player.querySelector('.sound');
   const expand = player.querySelector('.expand');
   const frame = video.closest('figure');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -12,6 +13,7 @@ if (video && toggle && typeof video.play === 'function') {
   let playbackChoice = null;
   let automaticPause = false;
   let pausedAt = 0;
+  let progressFrame;
 
   function updateButton() {
     toggle.classList.toggle('playing', !video.paused);
@@ -28,10 +30,22 @@ if (video && toggle && typeof video.play === 'function') {
     const ready = Number.isFinite(video.duration) && video.duration > 0;
     seek.disabled = !ready;
     const length = ready ? clock(video.duration) : '–:––';
-    time.textContent = clock(video.currentTime) + ' / ' + length;
-    seek.value = ready ? Math.round(video.currentTime / video.duration * seek.max) : 0;
-    seek.style.setProperty('--played', (100 * seek.value / seek.max) + '%');
+    const label = clock(video.currentTime) + ' / ' + length;
+    if (time.textContent !== label) time.textContent = label;
+    updateProgress();
     seek.setAttribute('aria-valuetext', clock(video.currentTime) + ' of ' + length);
+  }
+
+  // The media timeupdate event is too sparse to move the scrubber smoothly.
+  function updateProgress() {
+    const position = video.duration > 0 ? Math.round(video.currentTime / video.duration * seek.max) : 0;
+    if (seek.valueAsNumber !== position) seek.value = position;
+    seek.style.setProperty('--played', (100 * position / seek.max) + '%');
+  }
+
+  function animateProgress() {
+    updateProgress();
+    if (!video.paused) progressFrame = requestAnimationFrame(animateProgress);
   }
 
   function syncPlayback() {
@@ -51,7 +65,22 @@ if (video && toggle && typeof video.play === 'function') {
     }
   }
 
+  function updateSound() {
+    const muted = video.muted || video.volume === 0;
+    sound.classList.toggle('on', !muted);
+    sound.title = muted ? 'Unmute demo' : 'Mute demo';
+    sound.setAttribute('aria-label', sound.title);
+  }
+
   video.muted = true;
+  updateSound();
+  video.addEventListener('volumechange', updateSound);
+  sound.addEventListener('click', () => {
+    const muted = video.muted || video.volume === 0;
+    if (video.volume === 0) video.volume = 1;
+    video.muted = !muted;
+    updateSound();
+  });
   player.hidden = false;
   updateButton();
   updateTime();
@@ -79,6 +108,9 @@ if (video && toggle && typeof video.play === 'function') {
     expand.setAttribute('aria-label', document.fullscreenElement ? 'Exit full screen' : 'Full screen');
   });
   video.controls = false;
+  video.addEventListener('click', () => {
+    if (!video.controls) toggle.click();
+  });
   toggle.addEventListener('click', () => {
     playbackChoice = video.paused;
     if (playbackChoice && !inView) {
@@ -91,10 +123,14 @@ if (video && toggle && typeof video.play === 'function') {
   video.addEventListener('play', () => {
     if (video.paused) return;
     pausedAt = 0;
+    cancelAnimationFrame(progressFrame);
+    animateProgress();
     if (playbackChoice === false || motion.matches) playbackChoice = true;
     updateButton();
   });
   video.addEventListener('pause', () => {
+    cancelAnimationFrame(progressFrame);
+    updateProgress();
     // Keep pauses made through system media controls when the video returns.
     if (!automaticPause && video.paused) playbackChoice = false;
     pausedAt = video.currentTime;
