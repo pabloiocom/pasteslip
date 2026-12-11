@@ -33,6 +33,20 @@ final class ImageTextTests: XCTestCase {
         return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
     }
 
+    func testMissingHyphenMatchesOnlyACompleteOCRCodeAndReturnsOriginalLine() {
+        let code = ImageTextQuery("E-409")
+        let raw = "Release report\nError: E409.\nTry again."
+        XCTAssertTrue(code.matches(normalizedText: ImageTextIndex.searchKey(raw)))
+        XCTAssertEqual(code.matchingLine(in: raw), "Error: E409.")
+        for other in ["de409", "e4092", "e409a", "log_e409", "e 409", "e_409"] {
+            XCTAssertFalse(code.matches(normalizedText: other), other)
+        }
+        XCTAssertFalse(ImageTextQuery("check-in").matches(normalizedText: "checkin"))
+        XCTAssertFalse(ImageTextQuery("2026-12").matches(normalizedText: "202612"))
+        XCTAssertFalse(ImageTextQuery("release-409").matches(normalizedText: "release409"))
+        XCTAssertTrue(ImageTextQuery("build failed").matches(normalizedText: "the build failed today"))
+    }
+
     func testRealVisionBackfillsHistoryFindsTextAcrossLinesAndKeepsOCRInMemory() throws {
         let before = HistoryStore(directory: directory)
         let fixture = try png([("Mercer Studio", 24), ("Invoice 817", 1750), ("Friday handoff", 3020)], height: 3280)

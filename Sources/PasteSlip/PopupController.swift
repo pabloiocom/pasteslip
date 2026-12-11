@@ -376,26 +376,13 @@ final class PopupController: NSObject {
         }
     }
 
-    /// Row heights alone under-measure a pane: NSTableView's `.inset` style
-    /// pads above the first row and below the last, and a pane sized without
-    /// that padding clips its final row. The live table is asked too, so a
-    /// future macOS changing the padding cannot silently cut a row off.
-    private static let insetTablePadding: CGFloat = 20
-
-    private func contentHeight(of paneRows: [Row], in table: NSTableView) -> CGFloat {
-        let rows = paneRows.reduce(0) { $0 + height(of: $1) }
-        guard rows > 0 else { return 0 }
-        table.layoutSubtreeIfNeeded()
-        return max(rows + Self.insetTablePadding, table.frame.height)
-    }
-
     /// Sizes both panes for `screen` and applies the pinned strip's height.
     @discardableResult
     private func applyPanes(on screen: NSScreen?) -> PopupLayout.Panes {
         let cap = (screen?.visibleFrame.height ?? 800) * 0.85
         let panes = PopupLayout.panes(
-            historyContent: contentHeight(of: historyRows, in: tableView),
-            pinContent: contentHeight(of: pinRows, in: pinTableView),
+            historyContent: PopupLayout.insetTableHeight(rowHeights: historyRows.map(height(of:))),
+            pinContent: PopupLayout.insetTableHeight(rowHeights: pinRows.map(height(of:))),
             headerHeight: headerHeight,
             dividerHeight: pinHeaderHeight,
             chrome: bottomInset,
@@ -972,8 +959,7 @@ extension PopupController: NSTableViewDataSource, NSTableViewDelegate {
             var detail: String?
             if item.kind == .image {
                 if let text {
-                    let match = query.isEmpty ? nil : text.split(separator: "\n").first { $0.localizedCaseInsensitiveContains(query) }
-                    detail = match.map(String.init) ?? ClipItem.collapse(String(text.prefix(180)))
+                    detail = store.recognizedLine(for: item.id, matching: query) ?? ClipItem.collapse(String(text.prefix(180)))
                 } else if store.imageTextStatus(for: item.id) == .pending {
                     detail = "Reading text…"
                 }

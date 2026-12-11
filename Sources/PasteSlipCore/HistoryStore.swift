@@ -222,6 +222,11 @@ public final class HistoryStore {
 
     public func recognizedText(for id: UUID) -> String? { imageTextIndex?.text(for: id) }
 
+    public func recognizedLine(for id: UUID, matching query: String) -> String? {
+        guard !query.isEmpty, let text = recognizedText(for: id) else { return nil }
+        return ImageTextQuery(query).matchingLine(in: text)
+    }
+
     public func imageTextStatus(for id: UUID) -> ImageTextStatus {
         imageTextIndex?.status(for: id) ?? .unavailable
     }
@@ -237,7 +242,7 @@ public final class HistoryStore {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return items }
 
-        let imageQuery = ImageTextIndex.searchKey(q)
+        let imageQuery = ImageTextQuery(q)
         var ranked: [(tier: Int, order: Int, item: ClipItem)] = []
         for (order, item) in items.enumerated() {
             let haystack = item.searchableText.lowercased()

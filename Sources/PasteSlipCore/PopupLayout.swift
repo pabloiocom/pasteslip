@@ -10,6 +10,12 @@ public enum PopupLayout {
     /// The pinned strip gets at most 1/list-in-N of the list area.
     public static let pinShareDenominator: CGFloat = 3
 
+    /// The inset table pads the first and last row by ten points each.
+    /// Its frame can still fill the previous viewport after filtering.
+    public static func insetTableHeight(rowHeights: [CGFloat]) -> CGFloat {
+        rowHeights.isEmpty ? 0 : rowHeights.reduce(20, +)
+    }
+
     public struct Panes: Equatable {
         /// Total panel height, header and bottom padding included.
         public var panelHeight: CGFloat

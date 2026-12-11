@@ -21,6 +21,16 @@ final class PopupLayoutTests: XCTestCase {
         )
     }
 
+    func testFilteringFromHistoryAndPinsToOneImageShrinksToItsRow() {
+        let expanded = panes(history: PopupLayout.insetTableHeight(rowHeights: [28, 28, 56, 28]),
+                             pins: PopupLayout.insetTableHeight(rowHeights: [28]))
+        let filtered = panes(history: PopupLayout.insetTableHeight(rowHeights: [56]),
+                             pins: PopupLayout.insetTableHeight(rowHeights: []))
+        XCTAssertLessThan(filtered.panelHeight, expanded.panelHeight)
+        XCTAssertEqual(filtered.panelHeight, header + 56 + 20 + chrome)
+        XCTAssertEqual(filtered.pinHeight, 0)
+    }
+
     func testNoPinsMeansNoStrip() {
         let panes = panes(history: 300, pins: 0)
         XCTAssertEqual(panes.pinHeight, 0)

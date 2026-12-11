@@ -75,13 +75,46 @@ final class ImageTextIndex {
         return text
     }
 
-    func matches(_ searchKey: String, id: UUID) -> Bool {
+    func matches(_ query: ImageTextQuery, id: UUID) -> Bool {
         guard case .ready(_, let text) = entries[id] else { return false }
-        return text.contains(searchKey)
+        return query.matches(normalizedText: text)
     }
 
     static func searchKey(_ text: String) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+    }
+}
+
+/// Vision may read a short code such as "E-409" as "E409". Only an entire
+/// compact token can stand in for the requested letters-hyphen-digits code.
+struct ImageTextQuery {
+    private let literal: String
+    private let compactCode: String?
+
+    init(_ raw: String) {
+        literal = ImageTextIndex.searchKey(raw)
+        let parts = literal.split(separator: "-", omittingEmptySubsequences: false)
+        if parts.count == 2, (1...4).contains(parts[0].count), !parts[1].isEmpty,
+           parts[0].utf8.allSatisfy({ (97...122).contains($0) }),
+           parts[1].utf8.allSatisfy({ (48...57).contains($0) }) {
+            compactCode = parts.joined()
+        } else {
+            compactCode = nil
+        }
+    }
+
+    func matches(normalizedText text: String) -> Bool {
+        guard !literal.isEmpty else { return false }
+        if text.contains(literal) { return true }
+        guard let compactCode, text.contains(compactCode) else { return false }
+        return text.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "_" }).contains(Substring(compactCode))
+    }
+
+    func matchingLine(in text: String) -> String? {
+        guard !literal.isEmpty else { return nil }
+        return text.split(whereSeparator: { $0.isNewline }).first {
+            matches(normalizedText: ImageTextIndex.searchKey(String($0)))
+        }.map(String.init)
     }
 }
 

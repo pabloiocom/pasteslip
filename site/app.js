@@ -2,6 +2,11 @@ const video = document.querySelector('#demo');
 const toggle = document.querySelector('.demo-toggle');
 
 if (video && toggle && typeof video.play === 'function') {
+  const player = document.querySelector('.player');
+  const seek = player.querySelector('input');
+  const time = player.querySelector('.time');
+  const expand = player.querySelector('.expand');
+  const frame = video.closest('figure');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let inView = false;
   let playbackChoice = null;
@@ -9,13 +14,29 @@ if (video && toggle && typeof video.play === 'function') {
   let pausedAt = 0;
 
   function updateButton() {
-    toggle.textContent = video.paused
+    toggle.classList.toggle('playing', !video.paused);
+    toggle.setAttribute('aria-label', video.paused
       ? (video.currentTime > 0 ? 'Resume demo' : 'Play demo')
-      : 'Pause demo';
+      : 'Pause demo');
+  }
+
+  function clock(seconds) {
+    return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+  }
+
+  function updateTime() {
+    const ready = Number.isFinite(video.duration) && video.duration > 0;
+    seek.disabled = !ready;
+    const length = ready ? clock(video.duration) : '–:––';
+    time.textContent = clock(video.currentTime) + ' / ' + length;
+    seek.value = ready ? Math.round(video.currentTime / video.duration * seek.max) : 0;
+    seek.style.setProperty('--played', (100 * seek.value / seek.max) + '%');
+    seek.setAttribute('aria-valuetext', clock(video.currentTime) + ' of ' + length);
   }
 
   function syncPlayback() {
     const shouldPlay = inView && !document.hidden && (playbackChoice ?? !motion.matches);
+    video.autoplay = shouldPlay;
     if (!shouldPlay && !video.paused) {
       automaticPause = true;
       video.pause();
@@ -23,13 +44,40 @@ if (video && toggle && typeof video.play === 'function') {
       video.play().catch(error => {
         if (error.name === 'AbortError') return;
         // A browser that blocks autoplay can still play after a user gesture.
+        if (error.name === 'NotAllowedError') video.dataset.autoplay = 'blocked';
         playbackChoice = false;
         updateButton();
       });
     }
   }
 
-  toggle.hidden = false;
+  video.muted = true;
+  player.hidden = false;
+  updateButton();
+  updateTime();
+  video.addEventListener('loadedmetadata', updateTime);
+  video.addEventListener('durationchange', updateTime);
+  seek.addEventListener('input', () => {
+    if (seek.disabled) return;
+    video.currentTime = video.duration * seek.value / seek.max;
+    if (video.paused) pausedAt = video.currentTime;
+    updateTime();
+  });
+  const canExpand = document.fullscreenEnabled && frame.requestFullscreen;
+  expand.hidden = !canExpand && !video.webkitEnterFullscreen;
+  expand.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (canExpand) await frame.requestFullscreen();
+      else video.webkitEnterFullscreen();
+    } catch {
+      // Retain native controls on browsers that restrict element fullscreen.
+      video.controls = true;
+    }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    expand.setAttribute('aria-label', document.fullscreenElement ? 'Exit full screen' : 'Full screen');
+  });
   video.controls = false;
   toggle.addEventListener('click', () => {
     playbackChoice = video.paused;
@@ -65,6 +113,7 @@ if (video && toggle && typeof video.play === 'function') {
     if (video.paused && !video.seeking && video.currentTime < pausedAt - 0.04) {
       video.currentTime = pausedAt;
     }
+    updateTime();
   });
 
   motion.addEventListener('change', () => {
