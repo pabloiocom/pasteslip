@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import PasteSlipCore
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var store: HistoryStore!
     private let watcher = ClipboardWatcher()
@@ -25,6 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         paster = Paster(watcher: watcher)
         preferences = PreferencesWindowController(store: store)
         popup = PopupController(store: store, paster: paster, preferences: preferences)
+
+        store.startImageTextRecognition { [weak self] id in
+            self?.popup.recognitionUpdated(for: id)
+        }
 
         watcher.onCapture = { [weak self] content, sourceApp in
             guard let self else { return }

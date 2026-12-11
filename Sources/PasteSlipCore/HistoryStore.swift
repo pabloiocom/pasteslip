@@ -1,4 +1,6 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 /// Persistent clipboard history. Pure logic — no AppKit — so it is fully testable.
 ///
@@ -8,6 +10,7 @@ import Foundation
 /// in the bottom strip). `maxItems` caps the TOTAL count — pinned items count
 /// toward it but are never evicted.
 public final class HistoryStore {
+    private var imageTextIndex: ImageTextIndex?
     public private(set) var items: [ClipItem] = []
     public var maxItems: Int {
         didSet {
@@ -50,9 +53,11 @@ public final class HistoryStore {
         if let idx = items.firstIndex(where: { $0.contentHash == hash }) {
             items[idx].lastUsedAt = date
             if let sourceApp { items[idx].sourceApp = sourceApp }
+            let item = items[idx]
             resort()
             save()
-            return items.first(where: { $0.contentHash == hash })!
+            enqueueImageText(for: item, recentlyCopied: true)
+            return item
         }
 
         var item: ClipItem
@@ -76,7 +81,62 @@ public final class HistoryStore {
         resort()
         trim()
         save()
+        if items.contains(where: { $0.id == item.id }) {
+            enqueueImageText(for: item, recentlyCopied: true)
+        }
         return item
+    }
+
+    /// Save a flattened editor export as its own image. The source and its
+    /// OCR remain independent. No destructive changes to either memory or
+    /// disk happen before both the PNG and the new snapshot are committed.
+    public func addEditedImage(_ png: Data, original id: UUID) throws -> ClipItem {
+        guard let source = items.first(where: { $0.id == id && $0.hasVisualPreview }) else {
+            throw EditedImageError.missingOriginal
+        }
+        guard !png.isEmpty, png.count <= ClipboardImage.maxStoredBytes,
+              let decoder = CGImageSourceCreateWithData(png as CFData, nil),
+              CGImageSourceGetType(decoder) as String? == UTType.png.identifier,
+              CGImageSourceGetStatus(decoder) == .statusComplete,
+              ClipboardImage.pixelSize(of: png) != nil
+        else { throw EditedImageError.invalidPNG }
+
+        let name = UUID().uuidString + ".png"
+        let url = imagesDirectory.appendingPathComponent(name)
+        let item = ClipItem(kind: .image, text: "", imageFilename: name, label: "Edited screenshot",
+                            contentHash: ClipItem.hash(of: png), sourceApp: source.sourceApp, byteSize: png.count)
+        let candidate = Self.ordered(items + [item])
+        let evicted = evictions(from: candidate, keeping: [id, item.id])
+        let ids = Set(evicted.map(\.id))
+        let retained = candidate.filter { !ids.contains($0.id) }
+
+        // With only pins and the source left there may be no safe eviction.
+        // Leave the original intact across relaunches, even at capacity 1.
+        let pinned = retained.filter(\.pinned).count
+        guard retained.count <= max(maxItems, pinned + 1) else { throw EditedImageError.historyFull }
+        try png.write(to: url, options: .atomic)
+        do {
+            try writeSnapshot(retained)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw error
+        }
+        items = retained
+        for item in evicted { removeImageFile(of: item) }
+        enqueueImageText(for: item, recentlyCopied: true)
+        return item
+    }
+
+    private enum EditedImageError: LocalizedError {
+        case missingOriginal, invalidPNG, historyFull
+
+        var errorDescription: String? {
+            switch self {
+            case .missingOriginal: return "The original image is no longer in history."
+            case .invalidPNG: return "The edited image could not be saved as a PNG within the clipboard image size limit."
+            case .historyFull: return "There is no room for both versions. Increase the history limit or remove another item."
+            }
+        }
     }
 
     /// Mark an item as just used (moves it to the top of the unpinned section).
@@ -149,16 +209,39 @@ public final class HistoryStore {
 
     // MARK: - Search
 
+    /// Call on the main thread once the popup is ready. Existing images are
+    /// processed in the background. New copies take priority over the backlog.
+    public func startImageTextRecognition(onUpdate: @escaping (UUID) -> Void) {
+        if let imageTextIndex {
+            imageTextIndex.onUpdate = onUpdate
+            return
+        }
+        imageTextIndex = ImageTextIndex(onUpdate: onUpdate)
+        for item in items { enqueueImageText(for: item, recentlyCopied: false) }
+    }
+
+    public func recognizedText(for id: UUID) -> String? { imageTextIndex?.text(for: id) }
+
+    public func imageTextStatus(for id: UUID) -> ImageTextStatus {
+        imageTextIndex?.status(for: id) ?? .unavailable
+    }
+
+    private func enqueueImageText(for item: ClipItem, recentlyCopied: Bool) {
+        guard let imageTextIndex, let url = imageURL(for: item) else { return }
+        imageTextIndex.enqueue(item.id, url: url, recentlyCopied: recentlyCopied)
+    }
+
     /// Empty query returns everything. Otherwise case-insensitive substring
     /// matches rank above fuzzy-subsequence matches; ties keep list order.
     public func search(_ query: String) -> [ClipItem] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return items }
 
+        let imageQuery = ImageTextIndex.searchKey(q)
         var ranked: [(tier: Int, order: Int, item: ClipItem)] = []
         for (order, item) in items.enumerated() {
             let haystack = item.searchableText.lowercased()
-            if haystack.contains(q) {
+            if haystack.contains(q) || imageTextIndex?.matches(imageQuery, id: item.id) == true {
                 ranked.append((0, order, item))
             } else if Self.isSubsequence(q, of: haystack) {
                 ranked.append((1, order, item))
@@ -191,6 +274,7 @@ public final class HistoryStore {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let snapshot = try? decoder.decode(Snapshot.self, from: data) else { return }
+        imageTextIndex?.clear()
         items = snapshot.items.filter { item in
             guard item.kind == .image else { return true }
             guard let name = item.imageFilename else { return false }
@@ -206,14 +290,17 @@ public final class HistoryStore {
         }
         resort()
         trim()
+        for item in items { enqueueImageText(for: item, recentlyCopied: false) }
     }
 
-    public func save() {
+    public func save() { try? writeSnapshot(items) }
+
+    private func writeSnapshot(_ snapshotItems: [ClipItem]) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(Snapshot(version: 1, items: items)) else { return }
-        try? data.write(to: historyFile, options: .atomic)
+        let data = try encoder.encode(Snapshot(version: 1, items: snapshotItems))
+        try data.write(to: historyFile, options: .atomic)
     }
 
     public func imageData(for item: ClipItem) -> Data? {
@@ -228,30 +315,36 @@ public final class HistoryStore {
 
     // MARK: - Internals
 
-    private func resort() {
+    private static func ordered(_ items: [ClipItem]) -> [ClipItem] {
         let unpinned = items.filter { !$0.pinned }
             .sorted { $0.lastUsedAt > $1.lastUsedAt }
         let pinned = items.filter { $0.pinned }
             .sorted { ($0.pinnedAt ?? .distantPast) < ($1.pinnedAt ?? .distantPast) }
-        items = unpinned + pinned
+        return unpinned + pinned
+    }
+
+    private func resort() { items = Self.ordered(items) }
+
+    private func evictions(from ordered: [ClipItem], keeping: Set<UUID> = []) -> [ClipItem] {
+        guard ordered.count > maxItems else { return [] }
+        // Keep the newest unpinned item so captures work even with a full
+        // complement of pins. Remove older unpinned items first.
+        return Array(ordered.dropFirst().reversed().lazy
+            .filter { !$0.pinned && !keeping.contains($0.id) }
+            .prefix(ordered.count - maxItems))
     }
 
     private func trim() {
-        guard items.count > maxItems else { return }
-        // After resort() the unpinned section is items[0..<u], newest first,
-        // so the oldest unpinned item sits right before the pinned section.
-        // The newest unpinned item (u == 1) is always kept — otherwise a
-        // history whose pins fill the cap would silently stop recording.
-        var u = items.firstIndex(where: { $0.pinned }) ?? items.count
-        while items.count > maxItems, u > 1 {
-            removeImageFile(of: items[u - 1])
-            items.remove(at: u - 1)
-            u -= 1
-        }
+        let evicted = evictions(from: items)
+        guard !evicted.isEmpty else { return }
+        let ids = Set(evicted.map(\.id))
+        items.removeAll { ids.contains($0.id) }
+        for item in evicted { removeImageFile(of: item) }
     }
 
     private func removeImageFile(of item: ClipItem) {
         guard item.kind == .image, let name = item.imageFilename else { return }
+        imageTextIndex?.remove(item.id)
         try? FileManager.default.removeItem(at: imagesDirectory.appendingPathComponent(name))
     }
 }

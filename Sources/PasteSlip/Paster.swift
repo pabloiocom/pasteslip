@@ -28,43 +28,56 @@ final class Paster {
     private let watcher: ClipboardWatcher
     private var activeTIFFProvider: LazyTIFFProvider?
 
-    init(watcher: ClipboardWatcher) {
+    private let pasteboard: NSPasteboard
+
+    init(watcher: ClipboardWatcher, pasteboard: NSPasteboard = .general) {
         self.watcher = watcher
+        self.pasteboard = pasteboard
     }
 
-    func paste(_ item: ClipItem, from store: HistoryStore, previousApp: NSRunningApplication?) {
-        let pb = NSPasteboard.general
-        watcher.ignoreNextChange = true
-        pb.clearContents()
-        activeTIFFProvider = nil
+    func copyText(_ text: String) throws {
+        try write([text as NSString])
+    }
 
-        switch item.kind {
-        case .text:
-            pb.setString(item.text, forType: .string)
-        case .file:
-            let urls = item.text.split(separator: "\n").map { NSURL(fileURLWithPath: String($0)) }
-            pb.writeObjects(urls)
-        case .image:
-            if let data = store.imageData(for: item) {
-                let pbItem = NSPasteboardItem()
-                pbItem.setData(data, forType: .png)
+    func paste(_ items: [ClipItem], from store: HistoryStore, previousApp: NSRunningApplication?) throws {
+        if items.count == 1, let item = items.first {
+            switch item.kind {
+            case .text:
+                try copyText(item.text)
+            case .file:
+                let urls = item.text.split(separator: "\n").map { NSURL(fileURLWithPath: String($0)) }
+                try write(urls)
+            case .image:
+                guard let data = store.imageData(for: item) else { throw CombinedPaste.Failure.missingImage }
+                let object = NSPasteboardItem()
                 let provider = LazyTIFFProvider(pngData: data)
+                object.setData(data, forType: .png)
+                object.setDataProvider(provider, forTypes: [.tiff])
+                try write([object])
                 activeTIFFProvider = provider
-                pbItem.setDataProvider(provider, forTypes: [.tiff])
-                pb.writeObjects([pbItem])
             }
+        } else {
+            let combined = try CombinedPaste(items: items, store: store)
+            try write(combined.objects)
         }
 
-        guard Settings.pasteDirectly else { return }
-        guard ensureAccessibility() else { return }
-
-        if let previousApp, !previousApp.isActive {
-            previousApp.activate()
-        }
-        // Small delay so the panel is fully dismissed and focus has settled.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+        guard pasteboard.name == .general, Settings.pasteDirectly, ensureAccessibility(),
+              let previousApp, !previousApp.isTerminated else { return }
+        if !previousApp.isActive { previousApp.activate() }
+        let revision = pasteboard.changeCount
+        // Never send a stale paste to another app if focus or content changes.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard previousApp.isActive, self?.pasteboard.changeCount == revision else { return }
             Self.sendCmdV()
         }
+    }
+
+    private func write(_ objects: [NSPasteboardWriting]) throws {
+        guard !objects.isEmpty else { throw CombinedPaste.Failure.writeFailed }
+        pasteboard.clearContents()
+        activeTIFFProvider = nil
+        defer { watcher.didWrite(pasteboard) }
+        guard pasteboard.writeObjects(objects) else { throw CombinedPaste.Failure.writeFailed }
     }
 
     /// Returns true if we may synthesize keystrokes. Prompts the user (once)

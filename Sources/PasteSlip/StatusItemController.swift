@@ -1,6 +1,7 @@
 import AppKit
 import PasteSlipCore
 
+@MainActor
 final class StatusItemController: NSObject {
     private let statusItem: NSStatusItem
     private let popup: PopupController

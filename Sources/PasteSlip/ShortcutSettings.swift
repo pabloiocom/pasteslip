@@ -131,7 +131,8 @@ final class ShortcutSettings {
     }
 
     private func refreshLayoutDefaults() {
-        let actions: [String: ShortcutAction] = ["p": .togglePin, "q": .quit, ",": .preferences]
+        let actions: [String: ShortcutAction] = ["p": .togglePin, "q": .quit, ",": .preferences,
+                                               "e": .editImage, "c": .copyImageText]
         var remaining = actions
         for code: UInt16 in 0..<128 {
             if let action = remaining.removeValue(forKey: ShortcutKey.character(code)) {
@@ -246,7 +247,7 @@ final class ShortcutSettings {
 
     func command(for event: NSEvent) -> ShortcutAction? {
         let pressed = ShortcutBinding(event.keyCode, ShortcutModifiers(event.modifierFlags))
-        return [.togglePin, .deleteItem, .clearAll, .preferences, .quit].first { bindings[$0] == pressed }
+        return [.togglePin, .deleteItem, .clearAll, .preferences, .quit, .markItem, .editImage, .copyImageText].first { bindings[$0] == pressed }
     }
 
     func quickIndex(for event: NSEvent) -> Int? {

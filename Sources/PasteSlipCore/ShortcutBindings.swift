@@ -19,12 +19,16 @@ public struct ShortcutModifiers: OptionSet, Codable, Hashable {
 public enum ShortcutAction: String, CaseIterable {
     case openHistory, captureDisplay
     case togglePin, deleteItem, clearAll, preferences, quit
+    case markItem, editImage, copyImageText
     case quickPaste, quickPasteAlternate, pinnedPaste
 
     public var title: String {
         switch self {
         case .openHistory: return "Open clipboard history"
         case .captureDisplay: return "Capture active display"
+        case .markItem: return "Add or remove from selection"
+        case .editImage: return "Crop or redact image"
+        case .copyImageText: return "Copy text from image"
         case .togglePin: return "Pin or unpin item"
         case .deleteItem: return "Delete selected item"
         case .clearAll: return "Clear all history"
@@ -50,6 +54,9 @@ public enum ShortcutAction: String, CaseIterable {
         switch self {
         case .openHistory: return .init(8, [.command, .shift])
         case .captureDisplay: return .init(20, [.command, .shift, .option])
+        case .markItem: return .init(36, .command)
+        case .editImage: return .init(14, .command)
+        case .copyImageText: return .init(8, [.option, .command])
         case .togglePin: return .init(35, .command)
         case .deleteItem: return .init(51, .command)
         case .clearAll: return .init(51, [.command, .shift, .option])

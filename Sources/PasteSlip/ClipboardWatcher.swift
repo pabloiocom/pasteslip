@@ -13,8 +13,11 @@ final class ClipboardWatcher {
     private var timer: Timer?
     private let imageQueue = DispatchQueue(label: "com.pabloio.pasteslip.image-capture", qos: .userInitiated)
 
-    /// Set right before PasteSlip writes to the pasteboard itself.
-    var ignoreNextChange = false
+    /// Ignore only the exact clipboard revision written by PasteSlip. A user
+    /// copy immediately after a paste must still be recorded on the next poll.
+    func didWrite(_ pasteboard: NSPasteboard) {
+        if pasteboard.name == .general { lastChangeCount = pasteboard.changeCount }
+    }
 
     var onCapture: ((ClipContent, String?) -> Void)?
 
@@ -42,11 +45,6 @@ final class ClipboardWatcher {
         let pb = NSPasteboard.general
         guard pb.changeCount != lastChangeCount else { return }
         lastChangeCount = pb.changeCount
-
-        if ignoreNextChange {
-            ignoreNextChange = false
-            return
-        }
 
         let types = pb.types?.map(\.rawValue) ?? []
         guard !HistoryStore.shouldIgnore(types: types) else { return }

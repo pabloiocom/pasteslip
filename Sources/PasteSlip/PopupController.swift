@@ -30,6 +30,9 @@ final class ClipPanel: NSPanel {
             return true
         }
         switch shortcuts.command(for: event) {
+        case .markItem: popup?.toggleMarkedItem()
+        case .editImage: popup?.editSelectedImage()
+        case .copyImageText: popup?.copySelectedImageText()
         case .togglePin: popup?.togglePinSelected()
         case .preferences: popup?.openPreferences()
         case .quit: NSApp.terminate(nil)
@@ -75,72 +78,7 @@ final class HoverTableView: NSTableView {
     }
 }
 
-final class MenuRowCell: NSTableCellView {
-    static let identifier = NSUserInterfaceItemIdentifier("MenuRowCell")
-
-    let titleLabel = NSTextField(labelWithString: "")
-    let thumbView = NSImageView()
-    let shortcutLabel = NSTextField(labelWithString: "")
-    private let stack = NSStackView()
-    private var thumbWidth: NSLayoutConstraint!
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-
-        thumbView.imageScaling = .scaleProportionallyDown
-        thumbView.imageAlignment = .alignLeft
-        thumbView.wantsLayer = true
-        thumbView.layer?.cornerRadius = 3
-        thumbView.layer?.masksToBounds = true
-        thumbWidth = thumbView.widthAnchor.constraint(equalToConstant: 140)
-        thumbWidth.isActive = true
-        thumbView.heightAnchor.constraint(equalToConstant: 48).isActive = true
-
-        titleLabel.font = .systemFont(ofSize: 13)
-        titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.maximumNumberOfLines = 1
-        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-        shortcutLabel.font = .systemFont(ofSize: 13)
-        shortcutLabel.textColor = .secondaryLabelColor
-        shortcutLabel.alignment = .right
-        shortcutLabel.setContentHuggingPriority(.required, for: .horizontal)
-        shortcutLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        stack.orientation = .horizontal
-        stack.spacing = 8
-        stack.alignment = .centerY
-        stack.detachesHiddenViews = true
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        [thumbView, titleLabel, shortcutLabel].forEach { stack.addArrangedSubview($0) }
-
-        addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    func configure(title: String, shortcut: String?, thumbnail: NSImage?,
-                   toolTipText: String? = nil, titleColor: NSColor = .labelColor) {
-        titleLabel.stringValue = title
-        titleLabel.textColor = titleColor
-        titleLabel.isHidden = thumbnail != nil
-        thumbView.image = thumbnail
-        thumbView.isHidden = thumbnail == nil
-        if let thumbnail {
-            let aspect = thumbnail.size.height > 0 ? thumbnail.size.width / thumbnail.size.height : 1
-            thumbWidth.constant = min(140, max(24, 48 * aspect))
-        }
-        shortcutLabel.stringValue = shortcut ?? ""
-        toolTip = toolTipText
-    }
-}
-
+@MainActor
 final class PopupController: NSObject {
     private enum Row {
         case item(ClipItem, quickIndex: Int?)
@@ -186,12 +124,19 @@ final class PopupController: NSObject {
     /// Set by StatusItemController so the hotkey can also drop from the icon.
     weak var statusButton: NSStatusBarButton?
 
-    private let panelWidth: CGFloat = 420
+    private var editor: ScreenshotEditorController?
+    private var selection = ClipSelection()
+    private var combining = false
+    private let selectionBar = SelectionBar()
+    private var selectionBarHeight: NSLayoutConstraint!
+    private lazy var combineButton = headerButton(symbol: "checklist", label: "Select multiple clips",
+                                                  action: #selector(toggleCombineMode))
+    private let panelWidth: CGFloat = 460
     private let headerHeight: CGFloat = 46
     /// The "PINNED" divider row above the pinned strip.
     private let pinHeaderHeight: CGFloat = 22
     /// Padding below the list — the only chrome under the panes.
-    private let bottomInset: CGFloat = 8
+    private var bottomInset: CGFloat { combining ? 49 : 8 }
     private var standardRowHeight = PopupAppearance.spacing.rowHeight
 
     init(store: HistoryStore, paster: Paster, preferences: PreferencesWindowController) {
@@ -244,16 +189,17 @@ final class PopupController: NSObject {
         effect.blendingMode = .behindWindow
         effect.state = .active
         effect.wantsLayer = true
-        effect.layer?.cornerRadius = 12
+        effect.layer?.cornerRadius = 16
+        effect.layer?.cornerCurve = .continuous
         effect.layer?.masksToBounds = true
         panel.contentView = effect
 
-        titleLabel.font = .systemFont(ofSize: 14)
+        titleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
         titleLabel.textColor = .labelColor
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.setContentHuggingPriority(.required, for: .horizontal)
 
-        searchField.placeholderString = "type to search…"
+        searchField.placeholderString = "Search clips and images"
         searchField.font = .systemFont(ofSize: 14)
         searchField.focusRingType = .none
         searchField.delegate = self
@@ -263,14 +209,22 @@ final class PopupController: NSObject {
                                              action: #selector(openPreferences))
         let moreButton = headerButton(symbol: "ellipsis.circle", label: "More actions",
                                       action: #selector(showMoreActions(_:)))
-        let actions = NSStackView(views: [preferencesButton, moreButton])
+        let actions = NSStackView(views: [combineButton, preferencesButton, moreButton])
         actions.spacing = 2
         actions.translatesAutoresizingMaskIntoConstraints = false
 
         configure(table: tableView, in: scrollView)
         configure(table: pinTableView, in: pinScrollView)
 
-        pinTableView.menuForRow = { [weak self] row in self?.pinShortcutMenu(for: row) }
+        tableView.menuForRow = { [weak self] row in self?.clipMenu(pane: .history, row: row) }
+        pinTableView.menuForRow = { [weak self] row in self?.clipMenu(pane: .pins, row: row) }
+        selectionBar.isHidden = true
+        selectionBar.translatesAutoresizingMaskIntoConstraints = false
+        selectionBar.stopCombining = { [weak self] in self?.toggleCombineMode() }
+        selectionBar.performPaste = { [weak self] in self?.pasteMarkedItems() }
+        selectionBar.remove = { [weak self] id in self?.mark(id) }
+        effect.addSubview(selectionBar)
+        selectionBarHeight = selectionBar.heightAnchor.constraint(equalToConstant: 0)
 
         // The pinned strip: a hairline labelled PINNED, then the pins.
         pinContainer.translatesAutoresizingMaskIntoConstraints = false
@@ -323,7 +277,11 @@ final class PopupController: NSObject {
 
             pinContainer.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
             pinContainer.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
-            pinContainer.bottomAnchor.constraint(equalTo: effect.bottomAnchor, constant: -bottomInset),
+            pinContainer.bottomAnchor.constraint(equalTo: selectionBar.topAnchor, constant: -8),
+            selectionBar.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
+            selectionBar.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+            selectionBar.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
+            selectionBarHeight,
             pinHeightConstraint,
 
             pinCaption.leadingAnchor.constraint(equalTo: pinContainer.leadingAnchor, constant: 14),
@@ -391,6 +349,8 @@ final class PopupController: NSObject {
     // MARK: - Rows
 
     private func rebuildRows(query: String) {
+        selection.retainExisting(in: store.items)
+        updateSelectionBar()
         let results = store.search(query)
         let unpinned = results.filter { !$0.pinned }
         let pinned = results.filter { $0.pinned }
@@ -462,7 +422,13 @@ final class PopupController: NSObject {
     }
 
     func show(under button: NSStatusBarButton?) {
+        if let editor {
+            editor.showWindow(nil)
+            return
+        }
         previousApp = NSWorkspace.shared.frontmostApplication
+        combining = false
+        selection = ClipSelection()
         searchField.stringValue = ""
         rebuildRows(query: "")
         selectFirstItemRow()
@@ -631,11 +597,20 @@ final class PopupController: NSObject {
         let row = clicked.clickedRow
         let paneRows = rows(in: clickedPane)
         guard row >= 0, row < paneRows.count else { return }
-        if case .item(let item, _) = paneRows[row] { choose(item: item) }
+        guard case .item(let item, _) = paneRows[row] else { return }
+        if combining || NSApp.currentEvent?.modifierFlags.contains(.command) == true {
+            mark(item.id)
+        } else {
+            choose(item: item)
+        }
     }
 
     func chooseSelected() {
-        if let item = selectedItem { choose(item: item) }
+        if combining {
+            pasteMarkedItems()
+        } else if let item = selectedItem {
+            choose(item: item)
+        }
     }
 
     private func pinShortcutMenu(for row: Int) -> NSMenu? {
@@ -703,9 +678,11 @@ final class PopupController: NSObject {
     }
 
     private func choose(item: ClipItem) {
-        hide()
-        paster.paste(item, from: store, previousApp: previousApp)
-        store.touch(item.id)
+        if combining {
+            mark(item.id)
+            return
+        }
+        paste([item])
     }
 
     func togglePinSelected() {
@@ -800,7 +777,7 @@ final class PopupController: NSObject {
     /// full-page Retina screenshots stays instant and uses minimal memory.
     private static let thumbnailMaxPixelSize = 280
     /// Hover previews are capped at 1200px (2× Retina for the 525×575pt panel).
-    private static let previewMaxPixelSize = 1200
+    nonisolated private static let previewMaxPixelSize = 1200
 
     private func cacheThumb(_ image: NSImage, for id: UUID) {
         if thumbCache.count > 120 { thumbCache.removeAll() }
@@ -836,7 +813,7 @@ final class PopupController: NSObject {
     /// full-page screenshots never stutter the list or bloat memory; a stale
     /// load is dropped when the selection moved on.
     private func updatePreview() {
-        guard Settings.previewImagesOnHover, panel.isVisible,
+        guard !combining, Settings.previewImagesOnHover, panel.isVisible,
               let item = selectedItem, item.hasVisualPreview,
               let url = previewURL(for: item)
         else {
@@ -863,7 +840,8 @@ final class PopupController: NSObject {
                 image = NSImage(contentsOf: url)
             }
             DispatchQueue.main.async {
-                guard let self, let image, self.previewToken == key, self.panel.isVisible else { return }
+                guard let self, let image, self.previewToken == key, self.panel.isVisible,
+                      let item = self.selectedItem, item.id == key else { return }
                 self.cachePreview(image, for: key)
                 self.showPreview(image, for: item)
             }
@@ -989,17 +967,27 @@ extension PopupController: NSTableViewDataSource, NSTableViewDelegate {
             } else {
                 shortcut = nil
             }
-            cell.configure(
-                title: item.preview,
-                shortcut: shortcut,
-                thumbnail: thumbnail(for: item),
-                toolTipText: item.kind == .text ? String(item.text.prefix(1500)) : item.preview
-            )
+            let text = store.recognizedText(for: item.id)
+            let query = searchField.stringValue
+            var detail: String?
+            if item.kind == .image {
+                if let text {
+                    let match = query.isEmpty ? nil : text.split(separator: "\n").first { $0.localizedCaseInsensitiveContains(query) }
+                    detail = match.map(String.init) ?? ClipItem.collapse(String(text.prefix(180)))
+                } else if store.imageTextStatus(for: item.id) == .pending {
+                    detail = "Reading text…"
+                }
+            }
+            cell.configure(item: item, title: item.preview, subtitle: detail,
+                           shortcut: combining ? nil : shortcut, image: thumbnail(for: item),
+                           combining: combining, number: selection.ids.firstIndex(of: item.id).map { $0 + 1 },
+                           hasText: text != nil)
+            cell.edit = { [weak self] in self?.editImage(item) }
+            cell.copyText = { [weak self] in self?.copyImageText(item) }
             return cell
         case .empty(let message):
             let cell = menuRowCell(for: tableView)
-            cell.configure(title: message, shortcut: nil, thumbnail: nil,
-                           titleColor: .secondaryLabelColor)
+            cell.configure(item: nil, title: message)
             return cell
         }
     }
@@ -1033,11 +1021,13 @@ extension PopupController: NSSearchFieldDelegate {
             chooseSelected()
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            if searchField.stringValue.isEmpty {
-                hide()
-            } else {
+            if !searchField.stringValue.isEmpty {
                 searchField.stringValue = ""
                 refilter("")
+            } else if combining {
+                toggleCombineMode()
+            } else {
+                hide()
             }
             return true
         default:
@@ -1051,5 +1041,160 @@ extension PopupController: NSSearchFieldDelegate {
 extension PopupController: NSWindowDelegate {
     func windowDidResignKey(_ notification: Notification) {
         hide(stampReopenGuard: true)
+    }
+}
+
+// MARK: - Ordered multi-clip paste and contextual image actions
+
+extension PopupController {
+    func recognitionUpdated(for id: UUID) {
+        guard panel.isVisible else { return }
+        if !searchField.stringValue.isEmpty {
+            reloadIfVisible()
+        } else if let location = locate(id) {
+            table(for: location.pane).reloadData(forRowIndexes: [location.row], columnIndexes: [0])
+        }
+    }
+
+    private func updateSelectionBar() {
+        let shortcut = ShortcutSettings.shared.display(for: .markItem)
+        combineButton.toolTip = combining ? "Cancel selection" : "Select multiple clips  \(shortcut)"
+        combineButton.contentTintColor = combining ? .systemGreen : .secondaryLabelColor
+        combineButton.setAccessibilityValue(combining ? "On" : "Off")
+        selectionBar.isHidden = !combining
+        selectionBarHeight.constant = combining ? 41 : 0
+        if combining { selectionBar.update(selection.items(in: store.items)) }
+    }
+
+    @objc func toggleCombineMode() {
+        combining.toggle()
+        selection = ClipSelection()
+        refilter(searchField.stringValue, keeping: selectedItem?.id)
+        panel.makeFirstResponder(searchField)
+    }
+
+    func toggleMarkedItem() {
+        if let item = selectedItem { mark(item.id) }
+    }
+
+    private func mark(_ id: UUID) {
+        guard let item = store.items.first(where: { $0.id == id }) else { return }
+        if let firstID = selection.ids.first, let first = store.items.first(where: { $0.id == firstID }),
+           (first.kind == .file) != (item.kind == .file) {
+            showFailure(CombinedPaste.Failure.mixedFiles)
+            return
+        }
+        combining = true
+        selection.toggle(id)
+        refilter(searchField.stringValue, keeping: id)
+        panel.makeFirstResponder(searchField)
+    }
+
+    private func pasteMarkedItems() {
+        let clips = selection.items(in: store.items)
+        guard !clips.isEmpty, clips.count == selection.ids.count else {
+            NSSound.beep()
+            reloadIfVisible()
+            return
+        }
+        paste(clips)
+    }
+
+    private func paste(_ clips: [ClipItem]) {
+        do {
+            try paster.paste(clips, from: store, previousApp: previousApp)
+            hide()
+            if clips.count == 1 { store.touch(clips[0].id) }
+        } catch { showFailure(error) }
+    }
+
+    private func showFailure(_ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = error.localizedDescription
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+        restorePanel(keeping: selectedItem?.id)
+    }
+
+    private func restorePanel(keeping id: UUID?) {
+        refilter(searchField.stringValue, keeping: id)
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(searchField)
+        reloadIfVisible()
+    }
+
+    private func clipMenu(pane: Pane, row: Int) -> NSMenu? {
+        let clips = rows(in: pane)
+        guard clips.indices.contains(row), case .item(let item, _) = clips[row] else { return nil }
+        select(pane: pane, row: row)
+        let menu = NSMenu()
+        func add(_ title: String, _ action: Selector, _ shortcut: ShortcutAction) {
+            let option = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            option.target = self
+            option.representedObject = item.id
+            ShortcutSettings.shared.apply(shortcut, to: option)
+        }
+        add(selection.ids.contains(item.id) ? "Remove from Selection" : "Add to Selection",
+            #selector(markFromMenu(_:)), .markItem)
+        if item.kind == .image {
+            add("Crop or Redact…", #selector(editFromMenu(_:)), .editImage)
+            if store.recognizedText(for: item.id) != nil {
+                add("Copy Text from Image", #selector(copyFromMenu(_:)), .copyImageText)
+            }
+        }
+        if pane == .pins, let letters = pinShortcutMenu(for: row) {
+            let entry = menu.addItem(withTitle: "Shortcut Letter", action: nil, keyEquivalent: "")
+            entry.submenu = letters
+        }
+        return menu
+    }
+
+    @objc private func markFromMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { mark(id) }
+    }
+
+    @objc private func editFromMenu(_ sender: NSMenuItem) {
+        if let item = store.items.first(where: { $0.id == sender.representedObject as? UUID }) { editImage(item) }
+    }
+
+    @objc private func copyFromMenu(_ sender: NSMenuItem) {
+        if let item = store.items.first(where: { $0.id == sender.representedObject as? UUID }) { copyImageText(item) }
+    }
+
+    func copySelectedImageText() {
+        if let item = selectedItem { copyImageText(item) }
+    }
+
+    private func copyImageText(_ item: ClipItem) {
+        guard let text = store.recognizedText(for: item.id) else { NSSound.beep(); return }
+        do {
+            try paster.copyText(text)
+            hide()
+        } catch { showFailure(error) }
+    }
+
+    func editSelectedImage() {
+        if let item = selectedItem, item.kind == .image { editImage(item) }
+    }
+
+    private func editImage(_ item: ClipItem) {
+        guard editor == nil, let data = store.imageData(for: item), let image = NSImage(data: data)
+        else { showFailure(CombinedPaste.Failure.missingImage); return }
+        hide()
+        let controller = ScreenshotEditorController(image: image, onApply: { [weak self] png in
+            guard let self else { return }
+            self.editor = nil
+            do {
+                let edited = try self.store.addEditedImage(png, original: item.id)
+                self.selection.replace(item.id, with: edited.id)
+                self.searchField.stringValue = ""
+                self.restorePanel(keeping: edited.id)
+            } catch { self.showFailure(error) }
+        }, onCancel: { [weak self] in
+            self?.editor = nil
+            self?.restorePanel(keeping: item.id)
+        })
+        editor = controller
+        controller.showWindow(nil)
     }
 }

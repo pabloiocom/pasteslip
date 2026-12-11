@@ -1,0 +1,73 @@
+import AppKit
+import PasteSlipCore
+
+/// Multiple representations of one paste. A native rich text view can read
+/// the attachments from RTFD, web editors can use HTML, and a plain text
+/// field gets just the explicitly selected text. OCR is never exported here.
+struct CombinedPaste {
+    enum Failure: LocalizedError {
+        case missingImage, mixedFiles, tooLarge, writeFailed
+
+        var errorDescription: String? {
+            switch self {
+            case .missingImage: return "An image is unavailable. Select it again."
+            case .mixedFiles: return "Select files together, or combine text and images."
+            case .tooLarge: return "Select fewer clips to keep the paste under 40 MB."
+            case .writeFailed: return "Couldn’t prepare this paste. Try again."
+            }
+        }
+    }
+
+    let objects: [NSPasteboardWriting]
+
+    init(items: [ClipItem], store: HistoryStore) throws {
+        guard !items.isEmpty else { throw Failure.writeFailed }
+        if items.contains(where: { $0.kind == .file }) {
+            guard items.allSatisfy({ $0.kind == .file }) else { throw Failure.mixedFiles }
+            let urls = items.flatMap { $0.text.split(separator: "\n") }.map { NSURL(fileURLWithPath: String($0)) }
+            guard !urls.isEmpty else { throw Failure.writeFailed }
+            objects = urls
+            return
+        }
+
+        let limit = 40_000_000
+        guard items.reduce(0.0, { $0 + Double($1.byteSize) }) <= Double(limit) else { throw Failure.tooLarge }
+        let plain = items.filter { $0.kind == .text }.map(\.text).joined(separator: "\n")
+        guard items.contains(where: { $0.kind == .image }) else {
+            objects = [plain as NSString]
+            return
+        }
+
+        let rich = NSMutableAttributedString()
+        var html: [String] = []
+        var bytes = plain.utf8.count
+        for (index, item) in items.enumerated() {
+            if index > 0 { rich.append(NSAttributedString(string: "\n")) }
+            if item.kind == .text {
+                rich.append(NSAttributedString(string: item.text))
+                let safeText = item.text.replacingOccurrences(of: "&", with: "&amp;")
+                    .replacingOccurrences(of: "<", with: "&lt;")
+                    .replacingOccurrences(of: ">", with: "&gt;")
+                    .replacingOccurrences(of: "\n", with: "<br>")
+                html.append(safeText)
+                continue
+            }
+            guard let png = store.imageData(for: item), ClipboardImage.pixelSize(of: png) != nil
+            else { throw Failure.missingImage }
+            bytes += png.count
+            guard bytes <= limit else { throw Failure.tooLarge }
+            let file = FileWrapper(regularFileWithContents: png)
+            file.preferredFilename = "Clip-\(index + 1).png"
+            rich.append(NSAttributedString(attachment: NSTextAttachment(fileWrapper: file)))
+            html.append("<img alt=\"Clipboard image\" src=\"data:image/png;base64,\(png.base64EncodedString())\">")
+        }
+        let object = NSPasteboardItem()
+        let range = NSRange(location: 0, length: rich.length)
+        guard let rtfd = rich.rtfd(from: range, documentAttributes: [:]),
+              object.setData(rtfd, forType: .rtfd),
+              object.setString(html.joined(separator: "<br>"), forType: .html)
+        else { throw Failure.writeFailed }
+        if !plain.isEmpty { object.setString(plain, forType: .string) }
+        objects = [object]
+    }
+}
