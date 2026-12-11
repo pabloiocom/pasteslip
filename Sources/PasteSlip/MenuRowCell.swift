@@ -111,16 +111,19 @@ final class MenuRowCell: NSTableCellView {
         position.textColor = .white
         position.layer?.backgroundColor = NSColor(srgbRed: 0.06, green: 0.32, blue: 0.24, alpha: 1).cgColor
         position.setAccessibilityLabel(number.map { "Selected, position \($0)" })
-        symbol.isHidden = item == nil || number != nil || (!combining && image != nil)
-        if let item, !symbol.isHidden {
-            let name: String
-            if combining { name = "circle" }
-            else if item.kind == .file { name = "doc" }
-            else if item.kind == .image { name = "photo" }
-            else if item.text.hasPrefix("https://") || item.text.hasPrefix("http://") { name = "link" }
-            else { name = "text.alignleft" }
-            symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        let symbolName = item.flatMap { item -> String? in
+            guard number == nil else { return nil }
+            if combining { return "circle" }
+            guard image == nil else { return nil }
+            switch item.kind {
+            case .file: return "doc"
+            case .image: return "photo"
+            case .text:
+                return item.text.hasPrefix("https://") || item.text.hasPrefix("http://") ? "link" : nil
+            }
         }
+        symbol.image = symbolName.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        symbol.isHidden = symbol.image == nil
         toolTip = item.map { $0.kind == .text ? String($0.text.prefix(1500)) : $0.preview }
         edit = nil
         copyText = nil
