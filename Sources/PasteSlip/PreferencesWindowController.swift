@@ -67,7 +67,7 @@ final class PreferencesWindowController: NSWindowController {
         ])
 
         // Keep the tab strip in place as the content changes height.
-        let heights: [CGFloat] = [230, 315, 510]
+        let heights: [CGFloat] = [230, 270, 510]
         let oldFrame = window.frame
         var frame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: 520, height: heights[index]))
         frame.origin = NSPoint(x: oldFrame.minX, y: oldFrame.maxY - frame.height)

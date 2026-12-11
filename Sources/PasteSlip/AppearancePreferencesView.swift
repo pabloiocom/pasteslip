@@ -6,9 +6,7 @@ final class AppearancePreferencesView: NSView {
     private let spacing = NSSegmentedControl(labels: PopupAppearance.Spacing.allCases.map(\.rawValue),
                                              trackingMode: .selectOne, target: nil, action: nil)
     private let tint = NSColorWell()
-    private let selection = NSColorWell()
     private let resetTint = NSButton(title: "Remove Tint", target: nil, action: nil)
-    private let resetSelection = NSButton(title: "Use System Color", target: nil, action: nil)
     private let preview = PopupMaterialView(frame: .zero)
     private let sample = PaletteSelectionRow(frame: .zero)
     private var sampleHeight: NSLayoutConstraint!
@@ -21,14 +19,12 @@ final class AppearancePreferencesView: NSView {
         spacing.target = self
         spacing.action = #selector(changeSpacing)
         spacing.setAccessibilityLabel("Row spacing")
-        let tintRow = colorControls(tint, reset: resetTint, label: "Popup tint")
-        let selectionRow = colorControls(selection, reset: resetSelection, label: "Selection color")
+        let tintRow = tintControls()
 
         let grid = NSGridView(views: [
             [NSTextField(labelWithString: "Appearance"), mode],
             [NSTextField(labelWithString: "Row spacing"), spacing],
             [NSTextField(labelWithString: "Popup tint"), tintRow],
-            [NSTextField(labelWithString: "Selection color"), selectionRow],
         ])
         grid.rowSpacing = 9
         grid.columnSpacing = 14
@@ -52,18 +48,18 @@ final class AppearancePreferencesView: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    private func colorControls(_ well: NSColorWell, reset: NSButton, label: String) -> NSStackView {
-        well.colorWellStyle = .expanded
-        if #available(macOS 14, *) { well.supportsAlpha = false }
-        well.setAccessibilityLabel(label)
-        well.widthAnchor.constraint(equalToConstant: 62).isActive = true
-        well.heightAnchor.constraint(equalToConstant: 24).isActive = true
-        well.target = self
-        well.action = #selector(changeColor(_:))
-        reset.target = self
-        reset.action = #selector(resetColor(_:))
-        reset.controlSize = .small
-        let row = NSStackView(views: [well, reset])
+    private func tintControls() -> NSStackView {
+        tint.colorWellStyle = .expanded
+        if #available(macOS 14, *) { tint.supportsAlpha = false }
+        tint.setAccessibilityLabel("Popup tint")
+        tint.widthAnchor.constraint(equalToConstant: 62).isActive = true
+        tint.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        tint.target = self
+        tint.action = #selector(changeTint)
+        resetTint.target = self
+        resetTint.action = #selector(removeTint)
+        resetTint.controlSize = .small
+        let row = NSStackView(views: [tint, resetTint])
         row.spacing = 8
         return row
     }
@@ -109,15 +105,11 @@ final class AppearancePreferencesView: NSView {
 
     @objc private func refresh() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            let tintColor = PopupAppearance.color(for: .tint)
-            let selectionColor = PopupAppearance.color(for: .selection)
+            let tintColor = PopupAppearance.tintColor
             tint.color = tintColor ?? NSColor.windowBackgroundColor
-            selection.color = selectionColor ?? NSColor.selectedContentBackgroundColor
             resetTint.isEnabled = tintColor != nil
-            resetSelection.isEnabled = selectionColor != nil
             mode.selectedSegment = PopupAppearance.Mode.allCases.firstIndex(of: PopupAppearance.mode) ?? 0
             spacing.selectedSegment = PopupAppearance.Spacing.allCases.firstIndex(of: PopupAppearance.spacing) ?? 1
-            sample.selectionColor = selection.color.usingColorSpace(.sRGB)
             sampleHeight.constant = PopupAppearance.spacing.rowHeight
         }
     }
@@ -125,13 +117,10 @@ final class AppearancePreferencesView: NSView {
     @objc private func changeAppearanceMode() { PopupAppearance.mode = PopupAppearance.Mode.allCases[mode.selectedSegment] }
     @objc private func changeSpacing() { PopupAppearance.spacing = PopupAppearance.Spacing.allCases[spacing.selectedSegment] }
 
-    @objc private func changeColor(_ sender: NSColorWell) {
-        PopupAppearance.setColor(sender.color, for: sender === tint ? .tint : .selection)
-    }
+    @objc private func changeTint() { PopupAppearance.tintColor = tint.color }
 
-    @objc private func resetColor(_ sender: NSButton) {
-        let isTint = sender === resetTint
-        (isTint ? tint : selection).deactivate()
-        PopupAppearance.setColor(nil, for: isTint ? .tint : .selection)
+    @objc private func removeTint() {
+        tint.deactivate()
+        PopupAppearance.tintColor = nil
     }
 }

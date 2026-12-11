@@ -18,7 +18,7 @@ The website’s **Download for Mac** button serves `site/downloads/PasteSlip.dmg
 
 ## Preferences
 
-Click the gear to the right of the search field to open Preferences. **Appearance** lets you follow the system or choose Light or Dark, adjust row spacing, and pick the popup tint and selection color. **Shortcuts** lets you record new key combinations and restore the defaults. Right-click a pinned clip to choose its shortcut letter.
+Click the gear to the right of the search field to open Preferences. **Appearance** lets you follow the system or choose Light or Dark, adjust row spacing, and pick the popup tint. Selected clips use PasteSlip’s mint green in every appearance. **Shortcuts** lets you record new key combinations and restore the defaults. Right-click a pinned clip to choose its shortcut letter.
 
 The **More actions** (…) button beside the gear contains **About PasteSlip**, **Clear All History…**, and **Quit PasteSlip**. Clearing history asks for confirmation and includes pinned items.
 

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Missing defaults preserve the native menu material, system selection, and original row heights.
+/// Appearance settings shared by the clipboard popup and its Preferences preview.
 enum PopupAppearance {
     enum Mode: String, CaseIterable {
         case system = "System", light = "Light", dark = "Dark"
@@ -26,9 +26,8 @@ enum PopupAppearance {
         }
     }
 
-    enum ColorRole: String {
-        case tint = "popupTintRGB", selection = "popupSelectionRGB"
-    }
+    // The --mint accent from PasteSlip’s site stylesheet (#46DCA8).
+    static let selectionColor = NSColor(srgbRed: 70 / 255, green: 220 / 255, blue: 168 / 255, alpha: 1)
 
     static let didChange = Notification.Name("PasteSlip.popupAppearanceDidChange")
     private static let defaults = UserDefaults.standard
@@ -52,20 +51,21 @@ enum PopupAppearance {
         }
     }
 
-    static func color(for role: ColorRole) -> NSColor? {
-        guard let rgb = defaults.array(forKey: role.rawValue) as? [Double], rgb.count == 3,
-              rgb.allSatisfy({ (0...1).contains($0) }) else { return nil }
-        return NSColor(srgbRed: rgb[0], green: rgb[1], blue: rgb[2], alpha: 1)
-    }
-
-    static func setColor(_ color: NSColor?, for role: ColorRole) {
-        if let color {
-            guard let rgb = color.usingColorSpace(.sRGB) else { return }
-            defaults.set([rgb.redComponent, rgb.greenComponent, rgb.blueComponent], forKey: role.rawValue)
-        } else {
-            defaults.removeObject(forKey: role.rawValue)
+    static var tintColor: NSColor? {
+        get {
+            guard let rgb = defaults.array(forKey: "popupTintRGB") as? [Double], rgb.count == 3,
+                  rgb.allSatisfy({ (0...1).contains($0) }) else { return nil }
+            return NSColor(srgbRed: rgb[0], green: rgb[1], blue: rgb[2], alpha: 1)
         }
-        notify()
+        set {
+            if let color = newValue {
+                guard let rgb = color.usingColorSpace(.sRGB) else { return }
+                defaults.set([rgb.redComponent, rgb.greenComponent, rgb.blueComponent], forKey: "popupTintRGB")
+            } else {
+                defaults.removeObject(forKey: "popupTintRGB")
+            }
+            notify()
+        }
     }
 
     private static func notify() { NotificationCenter.default.post(name: didChange, object: nil) }
@@ -90,23 +90,19 @@ final class PopupMaterialView: NSVisualEffectView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     @objc private func updateTint() {
-        tint.layer?.backgroundColor = PopupAppearance.color(for: .tint)?.withAlphaComponent(0.20).cgColor
+        tint.layer?.backgroundColor = PopupAppearance.tintColor?.withAlphaComponent(0.20).cgColor
     }
 }
 
 final class PaletteSelectionRow: NSTableRowView {
     static let reuseID = NSUserInterfaceItemIdentifier("PaletteSelectionRow")
 
-    var selectionColor: NSColor? {
-        didSet { updateSelectionAppearance() }
-    }
-
     override var isSelected: Bool {
         didSet { updateSelectionAppearance() }
     }
 
     override var interiorBackgroundStyle: NSView.BackgroundStyle {
-        isSelected && selectionColor != nil ? .normal : super.interiorBackgroundStyle
+        isSelected ? .normal : super.interiorBackgroundStyle
     }
 
     override func didAddSubview(_ subview: NSView) {
@@ -117,29 +113,18 @@ final class PaletteSelectionRow: NSTableRowView {
     }
 
     private func updateShortcutColor(in cell: MenuRowCell) {
-        // Secondary text can fall below readable contrast on a mid-tone custom fill.
-        cell.shortcutLabel.textColor = isSelected && selectionColor != nil ? .labelColor : .secondaryLabelColor
+        cell.shortcutLabel.textColor = isSelected ? .labelColor : .secondaryLabelColor
     }
 
     private func updateSelectionAppearance() {
-        // Pick the higher-contrast native label appearance against the user's sRGB selection.
-        if isSelected, let rgb = selectionColor {
-            func linear(_ channel: CGFloat) -> CGFloat {
-                channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
-            }
-            let luminance = 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent)
-                + 0.0722 * linear(rgb.blueComponent)
-            appearance = NSAppearance(named: luminance > 0.179 ? .aqua : .darkAqua)
-        } else {
-            appearance = nil
-        }
+        // Use dark label text on the mint fill, including in Dark mode.
+        appearance = isSelected ? NSAppearance(named: .aqua) : nil
         for case let cell as MenuRowCell in subviews { updateShortcutColor(in: cell) }
         needsDisplay = true
     }
 
     override func drawSelection(in dirtyRect: NSRect) {
-        guard let selectionColor else { super.drawSelection(in: dirtyRect); return }
-        selectionColor.setFill()
+        PopupAppearance.selectionColor.setFill()
         NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 1), xRadius: 5, yRadius: 5).fill()
     }
 }

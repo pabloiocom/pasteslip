@@ -193,7 +193,6 @@ final class PopupController: NSObject {
     /// Padding below the list — the only chrome under the panes.
     private let bottomInset: CGFloat = 8
     private var standardRowHeight = PopupAppearance.spacing.rowHeight
-    private var selectionColor = PopupAppearance.color(for: .selection)
 
     init(store: HistoryStore, paster: Paster, preferences: PreferencesWindowController) {
         self.store = store
@@ -213,13 +212,6 @@ final class PopupController: NSObject {
     }
 
     @objc private func appearanceChanged() {
-        selectionColor = PopupAppearance.color(for: .selection)
-        for table in [tableView, pinTableView] {
-            table.enumerateAvailableRowViews { row, _ in
-                (row as? PaletteSelectionRow)?.selectionColor = self.selectionColor
-            }
-        }
-
         let height = PopupAppearance.spacing.rowHeight
         if standardRowHeight != height {
             standardRowHeight = height
@@ -953,7 +945,6 @@ extension PopupController: NSTableViewDataSource, NSTableViewDelegate {
         let view = tableView.makeView(withIdentifier: PaletteSelectionRow.reuseID, owner: self) as? PaletteSelectionRow
             ?? PaletteSelectionRow(frame: .zero)
         view.identifier = PaletteSelectionRow.reuseID
-        view.selectionColor = selectionColor
         return view
     }
 
