@@ -14,7 +14,7 @@
   <meta property="og:description" content="Find the links, text and photos you copied earlier. Your clipboard history stays on your Mac.">
   <meta property="og:image" content="https://pasteslip.com/media/pasteslip-popup.jpg">
   <meta property="og:image:alt" content="PasteSlip with a studio address selected in clipboard history and a call sheet pinned below">
-  <link rel="stylesheet" href="/styles.css?v=1.1.1-3">
+  <link rel="stylesheet" href="/styles.css?v=1.1.1-4">
   <script src="/app.js?v=1.1.1-3" defer></script>
   <script type="application/ld+json">
   {
@@ -46,7 +46,7 @@
 <body>
   <header class="shell header">
     <a class="brand" href="/" aria-label="PasteSlip home"><img src="/icon-256.png" alt="" width="40" height="40">PasteSlip</a>
-    <nav aria-label="Main navigation"><a href="#shortcuts">Shortcuts</a><a href="#install">Install help</a></nav>
+    <nav aria-label="Main navigation"><a href="#compare">Compare</a><a href="#shortcuts">Shortcuts</a><a href="#install">Install</a></nav>
   </header>
   <main class="shell">
     <section class="hero" aria-labelledby="hero-title">
@@ -72,43 +72,67 @@
       </figure>
     </section>
     <section class="comparison" id="compare" aria-labelledby="compare-title">
-      <h2 id="compare-title">Compare clipboard tools</h2>
-      <p class="comparison-intro">Here’s how the same tasks work in PasteSlip, the clipboard built into macOS, and Maccy.</p>
-      <table class="comparison-table" role="table" aria-labelledby="compare-title">
-        <thead role="rowgroup">
-          <tr role="row"><th scope="col" role="columnheader">Task</th><th scope="col" role="columnheader">PasteSlip 1.1.1</th><th scope="col" role="columnheader">macOS built-in</th><th scope="col" role="columnheader">Maccy 2.8</th></tr>
-        </thead>
-        <tbody role="rowgroup">
-            <tr role="row">
-              <th scope="row" role="rowheader">Find an older copy</th>
-              <td role="cell"><span class="compare-product" aria-hidden="true">PasteSlip</span>Open history, type a few letters and press Return to paste.</td>
-              <td role="cell"><span class="compare-product" aria-hidden="true">macOS</span>Search Clipboard in Spotlight, copy the result, then paste with ⌘V.</td>
-              <td role="cell"><span class="compare-product" aria-hidden="true">Maccy</span>Search the popup, then choose a result to copy or paste.</td>
+      <div class="capture-feature">
+        <h2 id="compare-title">Capture the display under your pointer</h2>
+        <div class="display-pair" aria-hidden="true">
+          <span class="display"></span>
+          <span class="display selected"><span class="pointer"></span></span>
+        </div>
+        <p>Point to a display and press <span class="capture-keys" role="img" aria-label="Option Shift Command 3"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>3</kbd></span>. PasteSlip copies that screen to your clipboard and history.</p>
+      </div>
+      <div class="tool-matrix">
+        <table class="comparison-table">
+          <caption>Compare clipboard tools</caption>
+          <thead>
+            <tr>
+              <th scope="col">Feature</th>
+              <th scope="col">PasteSlip<small>1.1.1</small></th>
+              <th scope="col">Maccy<small>2.8</small></th>
+              <th scope="col">macOS<small>Built-in</small></th>
             </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader">Keep frequent clips handy</th>
-              <td role="cell"><span class="compare-product" aria-hidden="true">PasteSlip</span>Pins stay in a strip below your history as you scroll. Choose a shortcut letter for each pin.</td>
-              <td role="cell"><span class="compare-product" aria-hidden="true">macOS</span>Spotlight keeps recent copies for a time you choose, up to seven days in macOS 27.</td>
-              <td role="cell"><span class="compare-product" aria-hidden="true">Maccy</span>Pin items above or below history. Reorder them by dragging.</td>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Capture the screen under the pointer</th>
+              <td><span class="check" aria-hidden="true">✓</span> 1 shortcut</td>
+              <td>Via macOS</td>
+              <td>Capture toolbar</td>
             </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader">Work with screenshots</th>
-              <td role="cell"><span class="compare-product" aria-hidden="true">PasteSlip</span>Capture the display under your pointer with one shortcut. Hover over the clip for a full preview.</td>
-              <td role="cell"><span class="compare-product" aria-hidden="true">macOS</span>Capture a screen, window or selection. Hold Control to copy the screenshot.</td>
-              <td role="cell"><span class="compare-product" aria-hidden="true">Maccy</span>Copy a screenshot, then find it later by searching for words inside the image.</td>
+            <tr>
+              <th scope="row">Search history</th>
+              <td><span class="check" aria-hidden="true">✓</span> Popup</td>
+              <td><span class="check" aria-hidden="true">✓</span> Popup</td>
+              <td><span class="check" aria-hidden="true">✓</span> Spotlight</td>
             </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader">Mac compatibility</th>
-              <td role="cell"><span class="compare-product" aria-hidden="true">PasteSlip</span>macOS 13 Ventura or later.</td>
-              <td role="cell"><span class="compare-product" aria-hidden="true">macOS</span>Clipboard history in Spotlight starts with macOS 26 Tahoe.</td>
-              <td role="cell"><span class="compare-product" aria-hidden="true">Maccy</span>macOS 14 Sonoma or later.</td>
+            <tr>
+              <th scope="row">Keep clips</th>
+              <td>Fixed pin strip</td>
+              <td>Top or bottom pins</td>
+              <td>Recent only</td>
             </tr>
-        </tbody>
-      </table>
-      <details class="comparison-sources">
-        <summary>Sources and versions</summary>
-        <p>Checked December 11, 2026, against <a href="https://github.com/pabloiocom/pasteslip/tree/4666862#readme">PasteSlip 1.1.1</a>, Apple’s guides to <a href="https://support.apple.com/en-us/guide/mac-help/mchl40d5b86b/27/mac/27">clipboard history</a>, <a href="https://support.apple.com/en-us/guide/mac-help/mchl54d95e8a/27/mac/27">retention</a> and <a href="https://support.apple.com/en-us/102646">screenshots</a>, and Maccy’s <a href="https://github.com/p0deje/Maccy/tree/2.8.0#usage">usage guide</a>, <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Views/HistoryListView.swift">pin layout</a> and <a href="https://github.com/p0deje/Maccy/releases/tag/2.8.0">2.8 release notes</a>.</p>
-      </details>
+            <tr>
+              <th scope="row">Find words in a screenshot</th>
+              <td><span role="img" aria-label="Unavailable">−</span></td>
+              <td><span class="check" aria-hidden="true">✓</span> In history</td>
+              <td>Files in Spotlight</td>
+            </tr>
+            <tr>
+              <th scope="row">Earliest macOS for history</th>
+              <td>13 Ventura</td>
+              <td>14 Sonoma</td>
+              <td>26 Tahoe</td>
+            </tr>
+          </tbody>
+        </table>
+        <details class="comparison-sources">
+          <summary>Sources and versions</summary>
+          <ul>
+            <li>PasteSlip 1.1.1 · <a href="https://github.com/pabloiocom/pasteslip/tree/4666862#readme">Features and requirements</a> · <a href="https://github.com/pabloiocom/pasteslip/blob/4666862/Sources/PasteSlip/ScreenCapturer.swift">Display capture</a></li>
+            <li>Maccy 2.8 · <a href="https://github.com/p0deje/Maccy/tree/2.8.0#usage">Usage and requirements</a> · <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Views/HistoryListView.swift">Pin layout</a> · <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Models/HistoryItem.swift#L106-L118">Image text recognition (OCR)</a></li>
+            <li>macOS · <a href="https://support.apple.com/en-us/102646">Screenshot shortcuts</a> · <a href="https://www.apple.com/os/pdf/All_New_Features_macOS_Tahoe_Sept_2025.pdf#page=6">Search saved screenshots in Spotlight</a> · <a href="https://support.apple.com/en-us/guide/mac-help/mchl40d5b86b/26/mac/26">Clipboard history in Tahoe</a> · <a href="https://support.apple.com/en-us/guide/mac-help/mchl54d95e8a/27/mac/27">Retention options in macOS 27</a></li>
+          </ul>
+        </details>
+      </div>
     </section>
     <section class="shortcuts" id="how" aria-labelledby="shortcuts">
       <div class="section-intro">
