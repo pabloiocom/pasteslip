@@ -167,7 +167,10 @@ async function exercise(browser, engine, url, width, height) {
     for (const [pathname, heading] of [['/help/', 'PasteSlip Help'], ['/privacy/', 'Privacy Policy']]) {
       const guide = await p.request.get(new URL(pathname, url).href);
       assert.equal(guide.status(), 200);
-      assert.match(await guide.text(), new RegExp('<h1>' + heading + '</h1>', 'i'));
+      const source = await guide.text();
+      assert.match(source, new RegExp('<h1>' + heading + '</h1>', 'i'));
+      assert.ok(source.includes('href="mailto:pablo@pabloio.com"'), pathname + ' needs a working offline email link');
+      assert.ok(!source.includes('email-decode.min.js'), pathname + ' must work without JavaScript');
       assert(await p.locator('footer a[href="' + pathname + '"]').isVisible());
     }
   }

@@ -10,3 +10,9 @@
   Content-Type: application/x-apple-diskimage
   Content-Disposition: attachment; filename="PasteSlip.dmg"
   Cache-Control: public, max-age=0, must-revalidate
+
+/help/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
+/privacy/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
