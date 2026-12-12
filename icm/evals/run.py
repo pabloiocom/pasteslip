@@ -3,6 +3,7 @@
 import argparse
 import concurrent.futures
 import datetime
+from fractions import Fraction
 import hashlib
 from html.parser import HTMLParser
 import json
@@ -21,6 +22,12 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "site"
 EVALS = Path(__file__).resolve().parent
 ALL = ("native", "xctest", "installer", "site", "film", "browser")
+# Minimum duration, maximum duration, and minimum frame rate for the homepage films.
+FILMS = {"history": (9, 12, 60), "together": (8, 12, 30), "kyoto": (8, 12, 60)}
+ARCHIVED_FILM = {
+    "/media/pasteslip-clip-together.mp4": "62325e02e9e6cafd891b0aeff6a7b26d7a640e4927f5e7e681fbd03ddf6354ed",
+    "/media/pasteslip-clip-together.jpg": "f658694c9c38c176a7649ae3740a3feb973cfd3d2946eafe3d0b54e16f972231",
+}
 CRITERIA = {
     "independent": ("claims", "privacy", "workflow"),
     "human": ("legibility", "outcome"),
@@ -58,6 +65,8 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__()
         self.tags = []
+        self.videos = []
+        self.video_sources = None
         self.section = None
         self.schema = []
         self.headings = []
@@ -72,6 +81,12 @@ class Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         self.tags.append((tag, attrs))
+        if tag == "video":
+            require(self.video_sources is None, "Nested video elements")
+            self.video_sources = []
+            self.videos.append((attrs, self.video_sources))
+        if tag == "source" and self.video_sources is not None:
+            self.video_sources.append(attrs)
         if tag == "h1":
             self.heading = []
         if tag == "table" and "comparison-table" in attrs.get("class", "").split():
@@ -95,6 +110,8 @@ class Page(HTMLParser):
             self.heading.append(data)
 
     def handle_endtag(self, tag):
+        if tag == "video":
+            self.video_sources = None
         if tag == "h1" and self.heading is not None:
             self.headings.append(" ".join(" ".join(self.heading).split()))
             self.heading = None
@@ -133,6 +150,40 @@ def metadata():
         return plistlib.load(stream)
 
 
+def homepage_films(page):
+    expected = {f"/media/{name}.mp4": name for name in FILMS}
+    films = {}
+    ids = set()
+    for attrs, sources in page.videos:
+        video_id = attrs.get("id")
+        require(video_id and video_id not in ids, "Each film needs a distinct video ID")
+        ids.add(video_id)
+        mp4s = [a.get("src") for a in sources if a.get("type") == "video/mp4"]
+        require(len(mp4s) == 1 and mp4s[0] in expected, f"{video_id}: expected a local homepage MP4 source")
+        name = expected[mp4s[0]]
+        require(name not in films, f"Duplicate homepage film: {name}")
+        require(attrs.get("poster") == f"/media/{name}.jpg", f"{video_id}: incorrect poster for {name}")
+        if name == "history":
+            require(video_id == "demo" and "muted" in attrs, "The history hero needs ID demo and muted playback")
+        films[name] = (video_id, mp4s[0], attrs["poster"])
+    require(films.keys() == FILMS.keys(), f"Expected homepage films {list(FILMS)}, found {list(films)}")
+    return films
+
+
+def media_redirects():
+    rules = [line.split() for line in (SITE / "_redirects").read_text().splitlines()
+             if line.strip() and not line.lstrip().startswith("#")]
+    previous_names = ("kyoto", "1.2-demo", "1.1.1-demo", "clipboard-history", "clipboard-history-mobile", "popup")
+    expected = {(f"/media/pasteslip-{name}{Path(target).suffix}", target, "302")
+                for name in previous_names for target in ARCHIVED_FILM}
+    require(len(rules) == len(expected) and set(map(tuple, rules)) == expected, "Published media redirects changed")
+    for old, _, _ in rules:
+        require(not (SITE / old.lstrip("/")).exists(), f"Static file shadows redirect: {old}")
+    for path, digest in ARCHIVED_FILM.items():
+        require(sha(local_file(path)) == digest, f"Archived media bytes changed: {path}")
+    return rules
+
+
 def check_comparison(page, version):
     spec = json.loads((EVALS / "comparison.json").read_text())
     require(page.table_rows, "Missing comparison table")
@@ -152,6 +203,8 @@ def check_comparison(page, version):
 
 def check_site():
     page = Page()
+    homepage_films(page)
+    rules = media_redirects()
     require(page.headings == ["Copy it once. Paste it again."], f"Unexpected hero heading: {page.headings}")
     plist = metadata()
     version = plist["CFBundleShortVersionString"]
@@ -166,7 +219,8 @@ def check_site():
             "Structured data differs from the app's minimum macOS")
     html = (SITE / "index.html").read_text()
     require("REPLACE_WITH_" not in html, "Unconfigured link placeholder on the public homepage")
-    require(urlsplit(software.get("downloadUrl", "")).path == "/downloads/PasteSlip.dmg", "Unexpected schema downloadUrl")
+    download = "https://pasteslip.com/downloads/PasteSlip.dmg"
+    require(software.get("downloadUrl") == download, "Unexpected schema downloadUrl")
     require(any(tag == "link" and a.get("rel") == "canonical" and a.get("href") == "https://pasteslip.com/"
                 for tag, a in page.tags), "Missing canonical homepage")
     ids = {a["id"] for _, a in page.tags if a.get("id")}
@@ -181,9 +235,9 @@ def check_site():
         if parsed.fragment and target.suffix == ".svg":
             require(f'id="{parsed.fragment}"' in target.read_text(), f"Missing SVG symbol for {link}")
     ctas = [a["href"] for t, a in page.tags if t == "a" and "download" in a]
-    require(ctas and all(urlsplit(s).path == "/downloads/PasteSlip.dmg" for s in ctas), "Download CTA is missing or points elsewhere")
-    require(all(f"{version}-{build}" in urlsplit(s).query for s in ctas),
-            "Installer CTA cache version/build differs from the release")
+    expected_cta = f"{download}?v={version}-{build}"
+    require(ctas and all(urljoin("https://pasteslip.com/", s) == expected_cta for s in ctas),
+            "Installer CTA must link to the current PasteSlip release")
     cases = json.loads((EVALS / "cases.json").read_text())
     for item in cases:
         for path in item["evidence"]:
@@ -192,45 +246,48 @@ def check_site():
     require({"support.apple.com", "github.com"}.issubset(sources), "Expected upstream comparison citations")
     return {"version": version, "download_links": ctas, "checked_page_links": len(links),
             "verified_matrix_rows": check_comparison(page, version),
-            "regression_cases": len(cases)}
+            "regression_cases": len(cases), "media_redirects": len(rules)}
 
 
 def check_film():
-    page = Page()
-    videos = [a for t, a in page.tags if t == "video"]
-    require(len(videos) == 1, "Expected a visible product demo")
-    sources = [a["src"] for t, a in page.tags if t == "source" and a.get("type") == "video/mp4"]
-    require(sources, "No MP4 source in the product demo")
-    poster = local_file(urlsplit(videos[0].get("poster", "")).path)
     def probe(path):
         return json.loads(command(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)]))
-    poster_stream = probe(poster)["streams"][0]
+
+    films = homepage_films(Page())
     results = []
-    for src in sources:
-        path = local_file(urlsplit(src).path)
+    for name, (min_seconds, max_seconds, min_fps) in FILMS.items():
+        video_id, src, jpg = films[name]
+        path, poster = local_file(src), local_file(jpg)
         info = probe(path)
         streams = [s for s in info["streams"] if s["codec_type"] == "video"]
         require(len(streams) == 1 and streams[0]["codec_name"] == "h264", f"{src}: expected H.264 video")
         video = streams[0]
         require(video.get("pix_fmt") == "yuv420p", f"{src}: expected widely supported yuv420p")
         duration = float(info["format"]["duration"])
-        require(duration > 0 and video["width"] > 0 and video["height"] > 0, f"{src}: empty movie")
+        require((video["width"], video["height"]) == (1500, 1080), f"{src}: expected 1500 × 1080")
+        require(min_seconds <= duration <= max_seconds, f"{src}: unexpected duration {duration}s")
+        fps = Fraction(video["avg_frame_rate"])
+        require(Fraction(min_fps * 1000, 1001) <= fps <= 60, f"{src}: unexpected frame rate {fps}")
         sound = [s for s in info["streams"] if s["codec_type"] == "audio"]
-        if any("sound" in a.get("class", "").split() for t, a in page.tags if t == "button"):
-            require("muted" in videos[0], "The demo must start quietly")
-            require(len(sound) == 1 and sound[0]["codec_name"] == "aac", "Missing AAC soundtrack")
+        if name == "history":
+            require(len(sound) == 1 and sound[0]["codec_name"] == "aac", f"{src}: missing AAC soundtrack")
             require(abs(float(sound[0]["duration"]) - float(video["duration"])) < .05,
-                    "Sound and video do not end together")
+                    f"{src}: sound and video do not end together")
+        else:
+            require(not sound, f"{src}: feature film has an audio track")
         movie = path.read_bytes()
-        require(0 < movie.find(b"moov") < movie.find(b"mdat"), "Missing fast-start MP4 metadata")
+        require(0 < movie.find(b"moov") < movie.find(b"mdat"), f"{src}: missing fast-start MP4 metadata")
         command(["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-f", "null", "-"])
-        if len(sources) == 1:
-            require(poster_stream["width"] * video["height"] == poster_stream["height"] * video["width"],
-                    "Poster and movie aspect ratios differ")
-        results.append({"path": src, "dimensions": [video["width"], video["height"]], "seconds": duration,
+        poster_stream = probe(poster)["streams"][0]
+        require(poster_stream["codec_name"] == "mjpeg" and poster_stream["width"] > 0 and poster_stream["height"] > 0,
+                f"{jpg}: expected a JPEG poster")
+        require(poster_stream["width"] * video["height"] == poster_stream["height"] * video["width"],
+                f"{jpg}: poster and movie aspect ratios differ")
+        results.append({"id": video_id, "path": src, "poster": jpg, "poster_sha256": sha(poster),
+                        "dimensions": [video["width"], video["height"]], "seconds": duration,
                         "codec": video["codec_name"], "fps": video["avg_frame_rate"],
                         "audio": [s["codec_name"] for s in sound], "sha256": sha(path)})
-    return {"sources": results, "poster": poster.name, "poster_sha256": sha(poster)}
+    return {"sources": results, "poster": Path(results[0]["poster"]).name, "poster_sha256": results[0]["poster_sha256"]}
 
 
 def check_installer():
@@ -282,14 +339,22 @@ def check_live(base):
     parsed = urlsplit(base)
     require(parsed.scheme == "https" and parsed.path in ("", "/") and not parsed.query and not parsed.fragment,
             "Give a public HTTPS origin")
+    page = Page()
+    homepage_films(page)
     names = {"/", "/downloads/PasteSlip.dmg"}
-    for link in Page().links():
+    for link in page.links():
         part = urlsplit(link)
         if (not part.netloc or part.hostname == "pasteslip.com") and part.path.startswith("/"):
             names.add(part.path + ("?" + part.query if part.query else ""))
+    rules = media_redirects()
+    names.update(new for _, new, _ in rules)
+
     def verify(link):
         local = local_file(urlsplit(link).path)
-        data, content_type, final = fetch(urljoin(base, link), local.stat().st_size)
+        url = urljoin(base, link)
+        require(urlsplit(url).netloc == parsed.netloc, f"Expected a local asset for {link}")
+        data, content_type, final = fetch(url, local.stat().st_size)
+        require(final == url, f"Unexpected redirect from {url} to {final}")
         require(hashlib.sha256(data).hexdigest() == sha(local), f"Public bytes differ: {link}")
         expected = {".dmg": "application/x-apple-diskimage", ".mp4": "video/mp4", ".jpg": "image/jpeg",
                     ".png": "image/png", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml"}.get(local.suffix)
@@ -299,17 +364,14 @@ def check_live(base):
         return {"asset": link, "final_url": final, "mime": content_type, "sha256": sha(local)}
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         assets = list(pool.map(verify, sorted(names)))
+    by_path = {a["asset"]: a for a in assets}
 
     class StopRedirect(HTTPRedirectHandler):
         def redirect_request(self, *args):
             return None
 
     redirects = []
-    rules = SITE / "_redirects"
-    for line in (rules.read_text().splitlines() if rules.is_file() else []):
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        old, new, status = line.split()
+    for old, new, status in rules:
         target = urljoin(base, new)
         require(urlsplit(target).netloc == parsed.netloc, f"Expected a local redirect for {old}")
         try:
@@ -319,8 +381,7 @@ def check_live(base):
         except HTTPError as error:
             require(error.code == int(status), f"{old}: expected {status}, got {error.code}")
             require(urljoin(base, error.headers.get("Location", "")) == target, f"Incorrect redirect for {old}")
-        verified = verify(new)
-        redirects.append({"from": old, "to": new, "status": int(status), "sha256": verified["sha256"]})
+        redirects.append({"from": old, "to": new, "status": int(status), "sha256": by_path[new]["sha256"]})
     return {"origin": base, "assets": assets, "redirects": redirects}
 
 

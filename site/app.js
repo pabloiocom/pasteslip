@@ -167,3 +167,84 @@ if (video && toggle && typeof video.play === 'function') {
     syncPlayback();
   }
 }
+
+// The two inline examples are silent. Nothing requests their video bytes
+// until the example is in view, or the visitor explicitly asks to play.
+function setupExample(frame) {
+  const film = frame.querySelector('video');
+  const button = frame.querySelector('.loop-toggle');
+  const name = film.getAttribute('aria-label');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let visible = false;
+  let choice = null;
+  let request = 0;
+  let heldPosition = 0;
+
+  function label() {
+    button.classList.toggle('playing', !film.paused);
+    button.setAttribute('aria-label', (film.paused ? 'Play ' : 'Pause ') + name + ' demo');
+  }
+
+  function sync() {
+    const ticket = ++request;
+    const play = visible && !document.hidden && (choice ?? !motion.matches);
+    if (!play) {
+      film.pause();
+      return;
+    }
+    if (!film.paused) return;
+    film.play().catch(error => {
+      if (ticket !== request || error.name === 'AbortError') return;
+      if (error.name === 'NotAllowedError') film.dataset.autoplay = 'blocked';
+      choice = false;
+      label();
+    });
+  }
+
+  function toggleExample() {
+    choice = film.paused;
+    heldPosition = choice ? 0 : film.currentTime;
+    // The corner control may be visible before half the clip is on screen.
+    if (choice && !visible) {
+      film.scrollIntoView({block: 'nearest'});
+      visible = true;
+    }
+    sync();
+  }
+
+  film.muted = true;
+  // WebKit can reset a paused frame to the previous keyframe on scroll.
+  film.addEventListener('timeupdate', () => {
+    if (film.paused && !film.seeking && film.currentTime < heldPosition - .04) {
+      film.currentTime = heldPosition;
+    }
+  });
+  film.addEventListener('play', label);
+  film.addEventListener('pause', label);
+  film.addEventListener('click', toggleExample);
+  button.addEventListener('click', toggleExample);
+  film.addEventListener('error', () => {
+    const link = document.createElement('a');
+    link.href = film.querySelector('source').src;
+    link.textContent = 'Open ' + name + ' demo';
+    button.replaceWith(link);
+  }, {once: true});
+  motion.addEventListener('change', () => {
+    if (motion.matches && choice === true) choice = null;
+    sync();
+  });
+  document.addEventListener('visibilitychange', sync);
+  button.hidden = false;
+  label();
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= 0.5;
+      sync();
+    }, {threshold: [0, 0.5]}).observe(film);
+  } else {
+    visible = true;
+    sync();
+  }
+}
+
+document.querySelectorAll('.feature-demo').forEach(setupExample);

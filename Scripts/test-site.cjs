@@ -29,6 +29,54 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file, { start, end }).pipe(res);
 });
 
+async function testStories(p, engine) {
+  await p.getByRole('link', {name: 'Demos', exact: true}).click();
+  await p.waitForURL('**/#demos');
+  for (const [id, name] of [['together', 'Clip together'], ['kyoto', 'Ticket redaction']]) {
+    const film = p.locator('#' + id);
+    const control = p.locator('button[aria-controls="' + id + '"]');
+    assert(await control.evaluate(b => {
+      const v = b.previousElementSibling.getBoundingClientRect();
+      return b.getBoundingClientRect().top >= v.bottom;
+    }), 'Playback button hides an action');
+    assert.equal(await film.locator('source').getAttribute('src'), '/media/' + id + '.mp4');
+    assert(await film.evaluate(v => v.loop && v.muted && v.playsInline && !v.controls && v.preload === 'none'));
+    await film.evaluate(v => v.scrollIntoView({block:'center'}));
+    await p.waitForFunction(id => {
+      const v = document.getElementById(id);
+      return v.dataset.autoplay === 'blocked' || (!v.paused && v.currentTime > .1);
+    }, id);
+    if (await film.getAttribute('data-autoplay') === 'blocked') {
+      assert.equal(engine, 'webkit', 'Unexpected autoplay denial for ' + id);
+      await control.press('Enter');
+    }
+    await p.waitForFunction(id => {
+      const v = document.getElementById(id);
+      return !v.paused && v.currentTime > .15 && v.videoWidth > 0;
+    }, id);
+    assert.equal(await control.getAttribute('aria-label'), 'Pause ' + name + ' demo');
+    await control.press('Enter');
+    await p.waitForFunction(id => document.getElementById(id).paused, id);
+    const position = await film.evaluate(v => v.currentTime);
+    await p.locator('footer').scrollIntoViewIfNeeded();
+    await film.evaluate(v => v.scrollIntoView({block:'center'}));
+    await p.waitForFunction(([id, t]) => {
+      const v = document.getElementById(id);
+      return v.paused && !v.seeking && Math.abs(v.currentTime - t) < .1;
+    }, [id, position]);
+    assert.equal(await control.getAttribute('aria-label'), 'Play ' + name + ' demo');
+    await film.click();
+    await p.waitForFunction(id => !document.getElementById(id).paused, id);
+    await film.evaluate(v => { v.currentTime = v.duration - .25; });
+    await p.waitForFunction(id => {
+      const v = document.getElementById(id);
+      return !v.paused && !v.seeking && v.currentTime < 2;
+    }, id);
+    await p.locator('footer').scrollIntoViewIfNeeded();
+    await p.waitForFunction(id => document.getElementById(id).paused, id);
+  }
+}
+
 async function exercise(browser, engine, url, width, height) {
   const p = await browser.newPage({ viewport: { width, height }, reducedMotion: 'no-preference', acceptDownloads: true });
   const errors = [];
@@ -36,14 +84,22 @@ async function exercise(browser, engine, url, width, height) {
   p.on('console', e => { if (e.type() === 'error') errors.push(e.text()); });
   p.setDefaultTimeout(10000);
   await p.goto(url);
+  assert(await p.locator('.brand img').evaluate(x => x.complete && x.naturalWidth > 0), 'Missing logo');
   const title = await p.locator('h1').innerText();
   assert.equal(title.replace(/\s+/g, ' ').trim(), 'Copy it once. Paste it again.');
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow');
+  assert(await p.locator('.brand').evaluate(x => x.getBoundingClientRect().right + 12 <=
+    document.querySelector('.header nav').getBoundingClientRect().left), 'Crowded navigation');
   const video = p.locator('#demo');
   const description = await video.getAttribute('aria-describedby');
   assert(description, 'Missing demo description');
   const story = await p.locator('#' + description).textContent();
-  assert.match(story, /Kyoto[\s\S]*Clip together[\s\S]*history/i);
+  assert.match(story, /door code[\s\S]*Mercer[\s\S]*top of history/i);
+  assert.doesNotMatch(story, /crop|redact|kyoto/i);
+  assert.equal(await video.locator('source').getAttribute('src'), '/media/history.mp4');
+  assert.equal(await p.getByRole('slider').count(), 1);
+  assert.equal(await p.locator('#demos input, #demos progress, #demos video[controls]').count(), 0);
+  assert.equal(await p.locator('#demos video').count(), 2);
   assert.match(await p.locator('#install').innerText(), /Clip together[\s\S]*clipboard/i);
   assert.match(await p.locator('#shortcuts').innerText(), /Clip together/i);
   assert.match(await p.locator('#shortcuts').innerText(), /Paste text and images into chat/i);
@@ -88,6 +144,7 @@ async function exercise(browser, engine, url, width, height) {
   await p.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
   // WebKit's full-page snapshot helper injects inline styles blocked by this site's CSP.
   if (engine === 'chrome') await p.screenshot({ path: path.join(evidence, engine + '-' + width + '.png'), caret: 'initial', fullPage: true });
+  await testStories(p, engine);
   await p.locator('a[href="#compare"]').click();
   assert.equal(await p.getByRole('table').count(), 1);
   assert(await p.locator('table').evaluate(t => t.getBoundingClientRect().right <= innerWidth &&
@@ -139,9 +196,22 @@ async function test(url, engine) {
     assert(await p.locator('#demo').evaluate(v => v.muted && !v.autoplay));
     await p.getByRole('button', { name: 'Play demo' }).click();
     await p.waitForFunction(() => document.querySelector('#demo').currentTime > .1);
+    for (const id of ['together', 'kyoto']) {
+      const film = p.locator('#' + id);
+      await film.evaluate(v => v.scrollIntoView({block:'center'}));
+      const button = p.locator('button[aria-controls="' + id + '"]');
+      assert(await film.evaluate(v => v.paused && v.currentTime === 0 && !v.autoplay));
+      await button.press('Enter');
+      await p.waitForFunction(id => document.getElementById(id).currentTime > .1, id);
+      await button.click();
+      assert(await film.evaluate(v => v.paused));
+    }
     const fallback = await browser.newPage({ javaScriptEnabled: false });
     await fallback.goto(url);
     assert(await fallback.locator('#demo').evaluate(v => v.controls));
+    for (const id of ['together', 'kyoto']) {
+      assert(await fallback.locator('#demos a[href="/media/' + id + '.mp4"]').isVisible());
+    }
     console.log(engine, 'reduced motion and native fallback passed');
   } finally { await browser.close(); }
 }
