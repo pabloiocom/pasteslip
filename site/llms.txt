@@ -27,7 +27,7 @@ PasteSlip is a free, open-source clipboard history app for macOS 13 Ventura or l
 
 - History is saved locally as JSON and PNG files in `~/Library/Application Support/PasteSlip/`. OCR text stays in memory. The app skips recognized concealed and transient pasteboard types. Ordinary unmarked text can enter history. [Security and privacy](https://github.com/pabloiocom/pasteslip/blob/main/SECURITY.md)
 - [Recover an earlier copy](https://pasteslip.com/media/history.mp4). Find the Mercer Street address even after copying a door code. Both stay in history.
-- [Clip together](https://pasteslip.com/media/together.mp4). Select the dinner time, address and door code to paste the whole plan as one message.
-- [Redact a screenshot](https://pasteslip.com/media/kyoto.mp4). Crop a Kyoto ticket, hide the booking code and keep the original.
+- [Clip together](https://pasteslip.com/media/together.mp4). Select text, links and images in order and save them as one clip to paste or pin.
+- [Crop and redact screenshots](https://pasteslip.com/media/kyoto.mp4). Crop an image and black out sensitive details. The edited copy and original remain separate in history.
 - The release checks cover the native app, website, film and installer. [Commands and evidence](https://github.com/pabloiocom/pasteslip/blob/main/icm/evals/CONTEXT.md)
 - Built by [Pablo IO](https://pabloio.com).
