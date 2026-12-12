@@ -29,52 +29,92 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file, { start, end }).pipe(res);
 });
 
-async function testStories(p, engine) {
-  await p.getByRole('link', {name: 'Demos', exact: true}).click();
-  await p.waitForURL('**/#demos');
-  for (const [id, name] of [['together', 'Clip together'], ['kyoto', 'Ticket redaction']]) {
-    const film = p.locator('#' + id);
-    const control = p.locator('button[aria-controls="' + id + '"]');
-    assert(await control.evaluate(b => {
-      const v = b.previousElementSibling.getBoundingClientRect();
-      return b.getBoundingClientRect().top >= v.bottom;
-    }), 'Playback button hides an action');
-    assert.equal(await film.locator('source').getAttribute('src'), '/media/' + id + '.mp4');
-    assert(await film.evaluate(v => v.loop && v.muted && v.playsInline && !v.controls && v.preload === 'none'));
-    await film.evaluate(v => v.scrollIntoView({block:'center'}));
-    await p.waitForFunction(id => {
-      const v = document.getElementById(id);
-      return v.dataset.autoplay === 'blocked' || (!v.paused && v.currentTime > .1);
-    }, id);
-    if (await film.getAttribute('data-autoplay') === 'blocked') {
-      assert.equal(engine, 'webkit', 'Unexpected autoplay denial for ' + id);
-      await control.press('Enter');
-    }
-    await p.waitForFunction(id => {
-      const v = document.getElementById(id);
-      return !v.paused && v.currentTime > .15 && v.videoWidth > 0;
-    }, id);
-    assert.equal(await control.getAttribute('aria-label'), 'Pause ' + name + ' demo');
-    await control.press('Enter');
-    await p.waitForFunction(id => document.getElementById(id).paused, id);
-    const position = await film.evaluate(v => v.currentTime);
-    await p.locator('footer').scrollIntoViewIfNeeded();
-    await film.evaluate(v => v.scrollIntoView({block:'center'}));
-    await p.waitForFunction(([id, t]) => {
-      const v = document.getElementById(id);
-      return v.paused && !v.seeking && Math.abs(v.currentTime - t) < .1;
-    }, [id, position]);
-    assert.equal(await control.getAttribute('aria-label'), 'Play ' + name + ' demo');
-    await film.click();
-    await p.waitForFunction(id => !document.getElementById(id).paused, id);
-    await film.evaluate(v => { v.currentTime = v.duration - .25; });
-    await p.waitForFunction(id => {
-      const v = document.getElementById(id);
-      return !v.paused && !v.seeking && v.currentTime < 2;
-    }, id);
-    await p.locator('footer').scrollIntoViewIfNeeded();
-    await p.waitForFunction(id => document.getElementById(id).paused, id);
-  }
+const films = [
+  { id: 'demo', media: 'history', description: /door code[\s\S]*Mercer[\s\S]*top of history/i },
+  { id: 'together', media: 'together', description: /dinner[\s\S]*door code[\s\S]*saved clip/i },
+  { id: 'kyoto', media: 'kyoto', description: /crop[\s\S]*booking code[\s\S]*separate clip/i },
+];
+
+function surface(p, id) {
+  return p.locator('button.demo-surface[aria-controls="' + id + '"]');
+}
+
+async function checkSurface(p, {id, media, description}) {
+  const figure = p.locator('figure:has(video#' + id + ')');
+  const button = surface(p, id);
+  const video = button.locator('video#' + id);
+  assert.equal(await video.count(), 1, 'Expected one video inside the button: ' + id);
+  assert(await button.isEnabled(), 'Inert video surface: ' + id);
+  assert.match(await button.getAttribute('aria-label'), /^(Play|Pause)\s+\S/);
+  assert.equal(await video.getAttribute('aria-describedby'), id + '-description');
+  assert.match(await figure.locator('#' + id + '-description').textContent(), description);
+  assert.equal(await video.locator('source').getAttribute('src'), '/media/' + media + '.mp4');
+  assert.equal(await video.getAttribute('poster'), '/media/' + media + '.jpg');
+  assert(await video.evaluate(v => v.loop && v.muted && v.playsInline && !v.controls));
+  assert.equal(await figure.getByRole('button').count(), 1, 'Extra playback button: ' + id);
+  assert.equal(await figure.locator('input:visible, progress:visible, output:visible, time:visible, ' +
+    '[role="slider"]:visible, [role="timer"]:visible, [role="toolbar"]:visible, .player:visible, .time:visible').count(), 0);
+  assert.equal((await button.innerText()).trim(), '', 'The video surface displays text: ' + id);
+  assert.equal(await button.locator('img:visible, svg:visible, canvas:visible, [role="img"]:visible').count(), 0);
+  assert(await button.evaluate(b => {
+    const frame = b.getBoundingClientRect();
+    const video = b.querySelector('video').getBoundingClientRect();
+    return ['top','left','right','bottom'].every(edge => Math.abs(frame[edge] - video[edge]) < 2) &&
+      ['::before','::after'].every(pseudo => {
+        const style = getComputedStyle(b, pseudo);
+        return style.display === 'none' || ['none','normal'].includes(style.content);
+      });
+  }), 'Expected a video-sized surface without control icons: ' + id);
+}
+
+async function scrollToFilm(p, id) {
+  await p.locator('#' + id).evaluate(v => v.scrollIntoView({block: 'center'}));
+}
+
+async function waitForPlayback(p, id, playing) {
+  await p.waitForFunction(([id, playing]) => {
+    const film = document.getElementById(id);
+    const label = film.closest('button').getAttribute('aria-label');
+    return playing ? (!film.paused && film.currentTime > .1 && film.videoWidth > 0 && label.startsWith('Pause ')) :
+      (film.paused && label.startsWith('Play '));
+  }, [id, playing]);
+}
+
+async function exerciseFilm(p, id) {
+  const film = p.locator('#' + id);
+  const button = surface(p, id);
+  await scrollToFilm(p, id);
+  await p.waitForFunction(id => {
+    const v = document.getElementById(id);
+    return v.dataset.autoplay === 'blocked' || (!v.paused && v.currentTime > .1);
+  }, id);
+  if (await film.evaluate(v => v.paused && v.dataset.autoplay === 'blocked')) await button.click();
+  await waitForPlayback(p, id, true);
+
+  await button.press('Enter');
+  await waitForPlayback(p, id, false);
+  const position = await film.evaluate(v => v.currentTime);
+  await p.locator('footer').scrollIntoViewIfNeeded();
+  await p.waitForFunction(id => document.getElementById(id).getBoundingClientRect().bottom <= 0, id);
+  await scrollToFilm(p, id);
+  await p.waitForFunction(([id, time]) => {
+    const v = document.getElementById(id);
+    return v.paused && !v.seeking && Math.abs(v.currentTime - time) < .15;
+  }, [id, position]);
+
+  await button.press('Space');
+  await waitForPlayback(p, id, true);
+  await button.click();
+  await waitForPlayback(p, id, false);
+  await button.click();
+  await waitForPlayback(p, id, true);
+  await film.evaluate(v => { v.currentTime = v.duration - .25; });
+  await p.waitForFunction(id => {
+    const v = document.getElementById(id);
+    return !v.paused && !v.seeking && v.currentTime < 2;
+  }, id);
+  await p.locator('footer').scrollIntoViewIfNeeded();
+  await waitForPlayback(p, id, false);
 }
 
 async function exercise(browser, engine, url, width, height) {
@@ -90,88 +130,30 @@ async function exercise(browser, engine, url, width, height) {
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow');
   assert(await p.locator('.brand').evaluate(x => x.getBoundingClientRect().right + 12 <=
     document.querySelector('.header nav').getBoundingClientRect().left), 'Crowded navigation');
-  const video = p.locator('#demo');
-  const description = await video.getAttribute('aria-describedby');
-  assert(description, 'Missing demo description');
-  const story = await p.locator('#' + description).textContent();
-  assert.match(story, /door code[\s\S]*Mercer[\s\S]*top of history/i);
-  assert.doesNotMatch(story, /crop|redact|kyoto/i);
-  assert.equal(await video.locator('source').getAttribute('src'), '/media/history.mp4');
-  assert.equal(await p.getByRole('slider').count(), 1);
-  assert.equal(await p.locator('#demos input, #demos progress, #demos video[controls]').count(), 0);
+  assert.equal(await p.locator('video').count(), films.length);
   assert.equal(await p.locator('#demos video').count(), 2);
+  for (const film of films) await checkSurface(p, film);
+  assert.doesNotMatch(await p.locator('#demo-description').textContent(), /crop|redact|kyoto/i);
   assert.match(await p.locator('#install').innerText(), /Clip together[\s\S]*clipboard/i);
   assert.match(await p.locator('#shortcuts').innerText(), /Clip together/i);
   assert.match(await p.locator('#shortcuts').innerText(), /Paste text and images into chat/i);
   assert.match(await p.locator('#install').innerText(), /Paste into chat[\s\S]*Copy in parts/);
-  const toggle = p.locator('.demo-toggle');
-  const sound = p.locator('.sound');
-  const slider = p.getByRole('slider', { name: 'Demo position' });
-  await video.scrollIntoViewIfNeeded();
-  await p.waitForFunction(() => {
-    const v = document.querySelector('#demo');
-    return v.dataset.autoplay === 'blocked' || (!v.paused && v.currentTime > .25 && v.videoWidth > 0);
-  });
-  if (await video.getAttribute('data-autoplay') === 'blocked') {
-    assert.equal(engine, 'webkit', 'Unexpected autoplay denial');
-    console.log('WebKit denied autoplay. Checking manual start.');
-    await p.getByRole('button', { name: 'Play demo' }).click();
-    await p.waitForFunction(() => document.querySelector('#demo').currentTime > .25);
-  }
-  assert(await video.evaluate(v => v.loop && v.muted && v.playsInline && !v.controls && v.duration > 5));
-  assert.equal(await toggle.getAttribute('aria-label'), 'Pause demo');
-  await toggle.click();
-  await p.waitForFunction(() => document.querySelector('#demo').paused);
-  // Test audio changes while paused, so the suite never plays a sound.
-  assert.equal(await sound.getAttribute('aria-label'), 'Unmute demo');
-  await sound.press('Enter');
-  assert(await video.evaluate(v => !v.muted && v.paused));
-  assert.equal(await sound.getAttribute('aria-label'), 'Mute demo');
-  await sound.click();
-  assert(await video.evaluate(v => v.muted && v.paused));
-  assert.equal(await sound.getAttribute('aria-label'), 'Unmute demo');
-  assert(await slider.evaluate(x => x.getBoundingClientRect().width >= 60));
-  await slider.press('Home');
-  await slider.press('ArrowRight');
-  await p.waitForFunction(() => document.querySelector('#demo').currentTime < .1);
-  await slider.click({ position: { x: (await slider.boundingBox()).width * .67, y: 17 } });
-  await p.waitForFunction(() => {
-    const v = document.querySelector('#demo');
-    return !v.seeking && v.currentTime > v.duration * .55 && v.currentTime < v.duration * .75;
-  });
-  const paused = await video.evaluate(v => v.currentTime);
-  assert.match(await slider.getAttribute('aria-valuetext'), /0:\d+ of 0:\d+/);
+  await exerciseFilm(p, 'demo');
   await p.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
   // WebKit's full-page snapshot helper injects inline styles blocked by this site's CSP.
   if (engine === 'chrome') await p.screenshot({ path: path.join(evidence, engine + '-' + width + '.png'), caret: 'initial', fullPage: true });
-  await testStories(p, engine);
+  await p.getByRole('link', {name: 'Demos', exact: true}).click();
+  await p.waitForURL('**/#demos');
+  for (const {id} of films.slice(1)) await exerciseFilm(p, id);
   await p.locator('a[href="#compare"]').click();
   assert.equal(await p.getByRole('table').count(), 1);
   assert(await p.locator('table').evaluate(t => t.getBoundingClientRect().right <= innerWidth &&
     [...t.querySelectorAll('th,td')].every(c => c.scrollWidth <= c.clientWidth + 1)), 'Clipped comparison');
   await p.locator('.comparison-sources summary').click();
   assert(await p.locator('.comparison-sources ul').isVisible());
-  await p.locator('footer').scrollIntoViewIfNeeded();
-  await video.scrollIntoViewIfNeeded();
-  assert(await video.evaluate((v, time) => v.paused && Math.abs(v.currentTime - time) < .15, paused));
-  await video.click();
-  await p.waitForFunction(() => !document.querySelector('#demo').paused);
-  await video.evaluate(v => { v.currentTime = v.duration - .35; });
-  await p.waitForFunction(() => {
-    const v = document.querySelector('#demo');
-    return !v.paused && !v.seeking && v.currentTime < 2;
-  });
   if (width === 1440) {
-    if (engine === 'chrome' && await p.locator('.expand').isVisible()) {
-      await p.locator('.expand').click();
-      await p.waitForFunction(() => !!document.fullscreenElement);
-      await p.getByRole('button', { name: 'Exit full screen' }).click();
-      await p.waitForFunction(() => !document.fullscreenElement);
-    }
-    await p.locator('footer').scrollIntoViewIfNeeded();
-    await p.waitForFunction(() => document.querySelector('#demo').paused);
-    await video.scrollIntoViewIfNeeded();
-    await p.waitForFunction(() => !document.querySelector('#demo').paused);
+    await scrollToFilm(p, 'demo');
+    await waitForPlayback(p, 'demo', true);
     const [download] = await Promise.all([p.waitForEvent('download'), p.locator('a.download').click()]);
     assert.equal(download.suggestedFilename(), 'PasteSlip.dmg');
     assert.equal(hash(fs.readFileSync(await download.path())), disk);
@@ -191,28 +173,53 @@ async function test(url, engine) {
     }
     const p = await browser.newPage({ reducedMotion: 'reduce' });
     await p.goto(url);
-    await p.waitForFunction(() => document.querySelector('#demo').readyState >= 1);
-    assert(await p.locator('#demo').evaluate(v => v.paused && v.currentTime === 0));
-    assert(await p.locator('#demo').evaluate(v => v.muted && !v.autoplay));
-    await p.getByRole('button', { name: 'Play demo' }).click();
-    await p.waitForFunction(() => document.querySelector('#demo').currentTime > .1);
-    for (const id of ['together', 'kyoto']) {
-      const film = p.locator('#' + id);
-      await film.evaluate(v => v.scrollIntoView({block:'center'}));
-      const button = p.locator('button[aria-controls="' + id + '"]');
-      assert(await film.evaluate(v => v.paused && v.currentTime === 0 && !v.autoplay));
-      await button.press('Enter');
-      await p.waitForFunction(id => document.getElementById(id).currentTime > .1, id);
-      await button.click();
-      assert(await film.evaluate(v => v.paused));
+    for (const {id} of films) {
+      await scrollToFilm(p, id);
+      assert(await p.locator('#' + id).evaluate(v => v.paused && v.currentTime === 0 && v.muted && !v.autoplay));
+      await surface(p, id).press('Enter');
+      await waitForPlayback(p, id, true);
+      await surface(p, id).click();
+      await waitForPlayback(p, id, false);
     }
+    await p.close();
+
+    // Exercise the gesture-required path even on machines that permit muted autoplay.
+    const denied = await browser.newPage({ reducedMotion: 'no-preference' });
+    await denied.addInitScript(() => {
+      const permitted = new WeakSet();
+      document.addEventListener('click', event => {
+        const film = event.target.closest('button.demo-surface')?.querySelector('video');
+        if (event.isTrusted && film) permitted.add(film);
+      }, true);
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function() {
+        if (permitted.has(this)) return play.call(this);
+        return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'));
+      };
+    });
+    await denied.goto(url);
+    for (const {id} of films) {
+      await scrollToFilm(denied, id);
+      await denied.waitForFunction(id => {
+        const v = document.getElementById(id);
+        return v.paused && v.dataset.autoplay === 'blocked';
+      }, id);
+      await surface(denied, id).click();
+      await waitForPlayback(denied, id, true);
+    }
+    await denied.close();
+
     const fallback = await browser.newPage({ javaScriptEnabled: false });
     await fallback.goto(url);
-    assert(await fallback.locator('#demo').evaluate(v => v.controls));
-    for (const id of ['together', 'kyoto']) {
-      assert(await fallback.locator('#demos a[href="/media/' + id + '.mp4"]').isVisible());
+    assert.equal(await fallback.locator('video[controls]').count(), 0);
+    for (const {id, media} of films) {
+      const figure = fallback.locator('figure:has(video#' + id + ')');
+      const link = figure.locator('noscript a[href="/media/' + media + '.mp4"]');
+      assert(await link.isVisible(), 'Missing no-JavaScript film link: ' + id);
+      assert((await link.innerText()).trim(), 'Missing no-JavaScript link name: ' + id);
     }
-    console.log(engine, 'reduced motion and native fallback passed');
+    await fallback.close();
+    console.log(engine, 'reduced motion, autoplay denial and no-JavaScript links passed');
   } finally { await browser.close(); }
 }
 

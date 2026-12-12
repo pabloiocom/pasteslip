@@ -163,8 +163,9 @@ def homepage_films(page):
         name = expected[mp4s[0]]
         require(name not in films, f"Duplicate homepage film: {name}")
         require(attrs.get("poster") == f"/media/{name}.jpg", f"{video_id}: incorrect poster for {name}")
-        if name == "history":
-            require(video_id == "demo" and "muted" in attrs, "The history hero needs ID demo and muted playback")
+        require(video_id == ("demo" if name == "history" else name), f"{name}: unexpected video ID")
+        require({"muted", "loop", "playsinline"} <= attrs.keys() and "controls" not in attrs,
+                f"{name}: expected a muted inline loop without player controls")
         films[name] = (video_id, mp4s[0], attrs["poster"])
     require(films.keys() == FILMS.keys(), f"Expected homepage films {list(FILMS)}, found {list(films)}")
     return films

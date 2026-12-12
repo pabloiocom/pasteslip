@@ -14,8 +14,8 @@
   <meta property="og:description" content="Get back the address you copied before the door code. Search your clipboard history and paste an earlier copy on your Mac.">
   <meta property="og:image" content="https://pasteslip.com/media/history.jpg">
   <meta property="og:image:alt" content="The earlier Mercer Street address selected in PasteSlip below a more recent door code">
-  <link rel="stylesheet" href="/styles.css?v=history-1">
-  <script src="/app.js?v=history-1" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=history-2">
+  <script src="/app.js?v=history-2" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -62,27 +62,15 @@
         <a class="preview-help" href="#first-open">First time opening PasteSlip?</a>
       </div>
       <figure class="demo" aria-label="PasteSlip product demo">
-        <video id="demo" width="1500" height="1080" controls muted playsinline loop preload="metadata"
-               poster="/media/history.jpg" aria-label="Find the address copied before the door code" aria-describedby="demo-description">
-          <source src="/media/history.mp4" type="video/mp4">
-          <a href="/media/history.mp4">Watch the PasteSlip demo</a>
-        </video>
-        <figcaption class="player" hidden>
-          <button class="demo-toggle" type="button" aria-controls="demo" aria-label="Play demo"></button>
-          <input type="range" min="0" max="1000" value="0" aria-label="Demo position">
-          <span class="time"></span>
-          <button class="sound" type="button" aria-controls="demo" aria-label="Unmute demo" title="Unmute demo">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M3 9h4l5-4v14l-5-4H3Z"/>
-              <path class="silent" d="m16 10 5 5m0-5-5 5"/>
-              <path class="audible" d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/>
-            </svg>
-          </button>
-          <button class="expand" type="button" aria-label="Full screen" aria-controls="demo">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
-          </button>
-        </figcaption>
-        <p id="demo-description" hidden>The newest copy is a door code. Type Mercer in PasteSlip to find the earlier address, 24 Mercer Street, New York. Click the address. It moves to the top of history and the code stays available underneath. Optional sound, no speech.</p>
+        <button type="button" class="demo-surface" aria-controls="demo" aria-label="Play clipboard history demo"
+                aria-describedby="demo-description" disabled>
+          <video id="demo" width="1500" height="1080" muted playsinline loop preload="metadata"
+                 poster="/media/history.jpg" aria-label="Find the address copied before the door code" aria-describedby="demo-description">
+            <source src="/media/history.mp4" type="video/mp4">
+          </video>
+        </button>
+        <figcaption id="demo-description" hidden>The newest copy is a door code. Type Mercer in PasteSlip to find the earlier address, 24 Mercer Street, New York. Click the address. It moves to the top of history and the code stays available underneath.</figcaption>
+        <noscript><a href="/media/history.mp4">Watch clipboard history</a></noscript>
       </figure>
     </section>
     <div id="demos" class="stories">
@@ -93,11 +81,13 @@
           <p>Click <strong>Clip together</strong> to save them as one clip. Paste it now or pin it for later.</p>
         </div>
         <figure class="feature-demo">
-          <video id="together" width="1500" height="1080" muted playsinline loop preload="none"
-                 poster="/media/together.jpg" aria-label="Clip together" aria-describedby="together-description">
-            <source src="/media/together.mp4" type="video/mp4">
-          </video>
-          <button type="button" class="loop-toggle" aria-controls="together" aria-label="Play Clip together demo" hidden></button>
+          <button type="button" class="demo-surface" aria-controls="together" aria-label="Play Clip together demo"
+                  aria-describedby="together-description" disabled>
+            <video id="together" width="1500" height="1080" muted playsinline loop preload="none"
+                   poster="/media/together.jpg" aria-label="Clip together" aria-describedby="together-description">
+              <source src="/media/together.mp4" type="video/mp4">
+            </video>
+          </button>
           <figcaption id="together-description" hidden>Skip the coffee reminder. Choose dinner at 7:30, 24 Mercer Street and the door code in that order. Click Clip together. One saved clip appears above the three originals.</figcaption>
           <noscript><a href="/media/together.mp4">Watch Clip together</a></noscript>
         </figure>
@@ -109,11 +99,13 @@
           <p>Click <strong>Apply</strong> to save the edited image as a new clip. The original stays in your history.</p>
         </div>
         <figure class="feature-demo">
-          <video id="kyoto" width="1500" height="1080" muted playsinline loop preload="none"
-                 poster="/media/kyoto.jpg" aria-label="Ticket redaction" aria-describedby="kyoto-description">
-            <source src="/media/kyoto.mp4" type="video/mp4">
-          </video>
-          <button type="button" class="loop-toggle" aria-controls="kyoto" aria-label="Play ticket redaction demo" hidden></button>
+          <button type="button" class="demo-surface" aria-controls="kyoto" aria-label="Play screenshot editing demo"
+                  aria-describedby="kyoto-description" disabled>
+            <video id="kyoto" width="1500" height="1080" muted playsinline loop preload="none"
+                   poster="/media/kyoto.jpg" aria-label="Ticket redaction" aria-describedby="kyoto-description">
+              <source src="/media/kyoto.mp4" type="video/mp4">
+            </video>
+          </button>
           <figcaption id="kyoto-description" hidden>Crop a screenshot of a train ticket to Kyoto. Use Redact to cover the booking code, leaving the train time and platform visible. Apply saves the edited screenshot as a separate clip.</figcaption>
           <noscript><a href="/media/kyoto.mp4">Watch ticket redaction</a></noscript>
         </figure>

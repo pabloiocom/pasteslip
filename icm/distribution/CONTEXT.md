@@ -10,9 +10,11 @@ The public site is the static [site directory](../../site/). Its main assets are
 
 ## The three recordings
 
-The first screen shows a familiar mistake. You copy a door code and lose the address you still need. In the 10-second [history film](../../site/media/history.mp4), search for Mercer, choose the older address and see it return to the top. Check the destination separately with a private pasteboard and text view. Only this film has an optional soundtrack and a seek bar.
+The first screen shows a familiar mistake. You copy a door code and lose the address you still need. In the 10-second [history film](../../site/media/history.mp4), search for Mercer, choose the older address and see it return to the top. Check the destination separately with a private pasteboard and text view.
 
-The 10-second [Clip together example](../../site/media/together.mp4) skips the coffee reminder and combines the dinner time, address and door code in that order. The 9-second [ticket example](../../site/media/kyoto.mp4) crops a ticket and covers the booking code before saving a separate copy. Both are silent. Each loops while at least half the video is visible and offers a pause button. A manual pause persists when you scroll. Reduced motion starts each film on its poster.
+The 10-second [Clip together example](../../site/media/together.mp4) skips the coffee reminder and combines the dinner time, address and door code in that order. The 9-second [ticket example](../../site/media/kyoto.mp4) crops a ticket and covers the booking code before saving a separate copy.
+
+All three films loop silently in view without visible player controls. Click or tap the video itself to pause or resume. Keyboard users can focus it and press Space or Enter. A manual pause persists across scrolling. Reduced motion starts each film on its poster. Each film also has a direct link when JavaScript is disabled.
 
 The [earlier Kyoto film](../../site/media/pasteslip-clip-together.mp4) and poster still serve existing links. Keep their hashes and legacy redirects stable.
 
