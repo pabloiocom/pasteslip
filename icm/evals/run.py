@@ -139,7 +139,9 @@ class Page(HTMLParser):
 
 def local_file(path):
     relative = unquote(path).lstrip("/")
-    candidate = (SITE / (relative or "index.html")).resolve()
+    if not relative or relative.endswith("/"):
+        relative += "index.html"
+    candidate = (SITE / relative).resolve()
     require(candidate.is_relative_to(SITE), f"Invalid site path: {path}")
     require(candidate.is_file(), f"Missing site asset: {path}")
     return candidate

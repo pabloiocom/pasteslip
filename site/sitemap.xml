@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://pasteslip.com/</loc>
-    <lastmod>2026-12-11</lastmod>
   </url>
+  <url><loc>https://pasteslip.com/help/</loc></url>
+  <url><loc>https://pasteslip.com/privacy/</loc></url>
 </urlset>

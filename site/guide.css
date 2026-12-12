@@ -1,0 +1,18 @@
+:root { color-scheme: light; color: #121513; background: #faf9f5; font: 17px/1.53 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+* { box-sizing: border-box; }
+::selection { color: #04261a; background: #46dca8; }
+body { margin: 0 auto; padding: 0 24px 48px; max-width: 760px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 80px; border-bottom: 1px solid #cdd1c8; }
+header a { font-size: .92rem; }
+header .brand { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font-size: 1.35rem; font-weight: 720; letter-spacing: -.05em; }
+a { color: #063e2c; text-underline-offset: .17em; overflow-wrap: anywhere; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 3px solid #147054; outline-offset: 4px; }
+h1, h2 { line-height: 1.1; letter-spacing: -.04em; text-wrap: balance; }
+h1 { margin: clamp(36px, 6vw, 72px) 0 16px; font-size: clamp(2.4rem, 7vw, 3.8rem); }
+h2 { margin: 36px 0 12px; font-size: 1.45rem; }
+p { margin: 0 0 12px; text-wrap: pretty; }
+main > p:first-of-type { font-size: 1.22rem; letter-spacing: -.018em; color: #063e2c; }
+kbd { font: inherit; font-size: .91em; white-space: nowrap; padding: 0 5px; background: #d8f6e9; border-radius: 4px; color: #063e2c; }
+footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid #cdd1c8; font-size: .9rem; }
+@media (max-width: 400px) { body { padding-inline: 18px; } header .brand { font-size: 1.12rem; } }

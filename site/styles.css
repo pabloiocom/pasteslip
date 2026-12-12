@@ -40,7 +40,7 @@ h1 em { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, 
 .intro, .solution, .story-copy p { font-size: clamp(1.06rem, 1.58vw, 1.34rem); line-height: 1.42; letter-spacing: -.019em; }
 .intro { max-width: 38ch; margin-top: clamp(18px, 1.9vw, 27px); text-wrap: pretty; }
 .solution { margin: 14px 0 26px; max-width: 37ch; text-wrap: pretty; }
-.solution kbd { display: inline-flex; height: auto; line-height: 1.3; font-size: .79em; padding: 1px 5px; letter-spacing: .04em; vertical-align: .04em; color: var(--green); white-space: nowrap; }
+.solution kbd, #install li kbd { display: inline-flex; height: auto; line-height: 1.3; font-size: .79em; padding: 1px 5px; letter-spacing: .04em; vertical-align: .04em; color: var(--green); white-space: nowrap; }
 .download, .contribute { display: inline-flex; gap: 11px; min-height: 54px; padding: 14px 26px; border-radius: 12px; text-decoration: none; font-weight: 650; letter-spacing: -.024em; }
 .download { background: var(--mint); color: #072a1e; font-size: 1.18rem; box-shadow: inset 0 0 0 1px #1779561a; }
 .download svg { width: 23px; height: 23px; }
@@ -92,6 +92,7 @@ details ul { margin-block: 6px; padding-left: 20px; }
 .key-list > div { gap: 14px; padding: 6px 0; }
 .key-list dd { display: flex; gap: 4px; }
 kbd { display: grid; place-items: center; border: 1px solid #ced3cb; border-bottom-width: 2px; min-width: 30px; height: 29px; padding-inline: 5px; border-radius: 6px; font: 500 .9rem/1 -apple-system, BlinkMacSystemFont, sans-serif; background: #fffefa; }
+#install .sample { -webkit-user-select: all; user-select: all; font-weight: 620; }
 ol { list-style: none; padding: 0; margin-bottom: 20px; counter-reset: step; }
 ol li { padding: 0 0 0 37px; position: relative; margin-bottom: 15px; line-height: 1.5; }
 ol li::before { content: counter(step); counter-increment: step; position: absolute; left: 0; font-size: .85rem; font-weight: 620; background: #c3f4df; color: var(--green); width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; }
@@ -99,7 +100,8 @@ ol li::before { content: counter(step); counter-increment: step; position: absol
 .support p { max-width: 56ch; line-height: 1.5; color: var(--muted); margin-top: 10px; }
 .contribute { white-space: nowrap; color: var(--green); border: 1px solid; }
 .contribute:hover { background: #d8f6e9; }
-.footer { padding: 24px 0 32px; border-top: 1px solid var(--line); color: var(--muted); font-size: .87rem; }
+.footer nav { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 8px; }
+.footer { flex-wrap: wrap; gap: 12px 24px; padding: 24px 0 32px; border-top: 1px solid var(--line); color: var(--muted); font-size: .87rem; }
 @media (max-width: 880px) {
   .shell { width: min(calc(100% - 40px), 680px); }
   .hero, .reference, .story, .story:first-child { grid-template-columns: minmax(0, 1fr); gap: 28px; }

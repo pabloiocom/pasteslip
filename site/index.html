@@ -3,31 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PasteSlip | Clipboard history for your Mac</title>
-  <meta name="description" content="Copied over something you still need? Search your Mac’s clipboard history and paste it again with PasteSlip. Free, open source and stored on your Mac.">
+  <title>PasteSlip | Free clipboard manager for Mac</title>
+  <meta name="description" content="Find an earlier copy in your Mac’s clipboard history, search for words in a screenshot or save several clips as one. Free and open source for macOS 13 and later.">
   <meta name="theme-color" content="#46DCA8">
   <link rel="canonical" href="https://pasteslip.com/">
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PasteSlip">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:url" content="https://pasteslip.com/">
-  <meta property="og:title" content="PasteSlip | Clipboard history for your Mac">
-  <meta property="og:description" content="Get back the address you copied before the door code. Search your clipboard history and paste an earlier copy on your Mac.">
+  <meta property="og:title" content="PasteSlip | Free clipboard manager for Mac">
+  <meta property="og:description" content="Get back the address you copied before the door code. PasteSlip keeps your clipboard history on your Mac. Free for macOS 13 and later.">
   <meta property="og:image" content="https://pasteslip.com/media/history.jpg">
+  <meta property="og:image:width" content="1500">
+  <meta property="og:image:height" content="1080">
   <meta property="og:image:alt" content="The earlier Mercer Street address selected in PasteSlip below a more recent door code">
-  <link rel="stylesheet" href="/styles.css?v=history-2">
+  <link rel="stylesheet" href="/styles.css?v=first-paste">
   <script src="/app.js?v=history-2" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": "https://pasteslip.com/#app",
     "name": "PasteSlip",
     "applicationCategory": "UtilitiesApplication",
+    "applicationSubCategory": "Clipboard manager",
+    "isAccessibleForFree": true,
     "softwareVersion": "1.3.1",
     "operatingSystem": "macOS 13 or later",
     "url": "https://pasteslip.com/",
     "downloadUrl": "https://pasteslip.com/downloads/PasteSlip.dmg",
     "image": "https://pasteslip.com/icon-256.png",
     "description": "Find an earlier copy, paste it again or combine several copies into one. Clipboard history stays on your Mac.",
+    "featureList": ["Search clipboard history", "Find text in copied images on device", "Combine selected clips in order", "Crop and redact a separate copy of a screenshot"],
+    "softwareHelp": {"@type": "WebPage", "url": "https://pasteslip.com/help/"},
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     "softwareRequirements": "macOS 13 (Ventura) or later, Apple silicon or Intel",
     "author": {
@@ -37,6 +46,7 @@
     },
     "offers": {
       "@type": "Offer",
+      "url": "https://pasteslip.com/#install",
       "price": "0",
       "priceCurrency": "USD"
     }
@@ -56,10 +66,10 @@
       <div class="hero-copy">
         <h1 id="hero-title">Copy it once.<br>Paste it <em>again.</em></h1>
         <p class="intro">You copied the address. Then the door code. Now you need the address again.</p>
-        <p class="solution">Press <kbd aria-label="Shift Command C">⇧⌘C</kbd> to find it in your Mac’s clipboard history.</p>
-        <a class="download" href="/downloads/PasteSlip.dmg?v=1.3.1-6" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download for Mac</a>
-        <p class="compatibility">Free preview · macOS 13+ · Apple silicon &amp; Intel</p>
-        <a class="preview-help" href="#first-open">First time opening PasteSlip?</a>
+        <p class="solution">Press <kbd aria-label="Shift Command C">⇧⌘C</kbd> and search your Mac’s clipboard history for the street name.</p>
+        <a class="download" href="/downloads/PasteSlip.dmg?v=1.3.1-6" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download free for Mac</a>
+        <p class="compatibility">Preview 1.3.1 · macOS 13+ · Apple silicon &amp; Intel</p>
+        <a class="preview-help" href="#install">Install and try your first paste</a>
       </div>
       <figure class="demo" aria-label="PasteSlip product demo">
         <button type="button" class="demo-surface" aria-controls="demo" aria-label="Play clipboard history demo"
@@ -158,26 +168,29 @@
         <p class="note">Return is fixed. Remap the other shortcuts in Preferences → Shortcuts.</p>
       </section>
       <section id="install" aria-labelledby="install-title">
-        <h2 id="install-title">Install on Mac</h2>
+        <h2 id="install-title">Try your first paste</h2>
         <ol>
-          <li>Open the <a href="/downloads/PasteSlip.dmg?v=1.3.1-6" download="PasteSlip.dmg">PasteSlip 1.3.1 disk image</a>.</li>
-          <li>Drag PasteSlip into Applications and open it.</li>
-          <li>Copy two things. Press ⇧⌘C to open your clipboard history. Type a few letters from the first copy and press Return to choose it.</li>
-          <li>Want both copies? Click the checklist beside search, select them in order and click <strong>Clip together</strong>. The new clip is on your clipboard and in your history.</li>
+          <li>Open the <a href="/downloads/PasteSlip.dmg?v=1.3.1-6" download="PasteSlip.dmg">PasteSlip 1.3.1 disk image</a>, drag PasteSlip to Applications and open it.</li>
+          <li>Copy <strong class="sample">24 Mercer Street</strong> from this page, then copy <strong class="sample">Door code 4826</strong>. Click in a blank note in Notes.</li>
+          <li>Press <kbd aria-label="Shift Command C">⇧⌘C</kbd>, type <strong>Mercer</strong> and press Return. If the address hasn’t appeared in Notes, press <kbd aria-label="Command V">⌘V</kbd> there.</li>
         </ol>
-        <p class="note">Pasting into ChatGPT? Click <strong>Paste into chat</strong> on the saved clip. Your text stays editable and each picture becomes an attachment. If direct paste is unavailable, choose <strong>Copy in parts</strong>.</p>
-        <p id="first-open" class="note">Apple hasn’t notarized this preview yet. If macOS blocks first launch, follow <a href="https://support.apple.com/en-us/102445">Apple’s first-open instructions</a>.</p>
+        <p id="first-open" class="note">This free download is version 1.3.1, build 6. Apple hasn’t notarized this preview yet. If macOS blocks first launch, see <a href="https://support.apple.com/en-us/102445">Apple’s first-open instructions</a>.</p>
+        <details><summary>How do I paste both copies?</summary>
+          <p>Click the checklist beside search, select the address and code in order, then click <strong>Clip together</strong>. The new clip is on your clipboard and in history. Press ⌘V in your destination.</p>
+          <p>For a clip with text and pictures, choose <strong>Paste into chat</strong> in a supported chat. If direct paste is unavailable, choose <strong>Copy in parts</strong> and paste each part yourself.</p>
+        </details>
         <details><summary>Privacy and permissions</summary>
           <p>History stays on this Mac as JSON and PNG files. PasteSlip reads image text on-device. Edits create a new copy. You can delete an edited or combined clip and its originals separately. Unpinned clips follow your history limit.</p>
           <p>Allow pasteboard access to record copies. Accessibility lets PasteSlip paste directly. You can also press ⌘V yourself. Screen Recording is used only for the optional display capture shortcut.</p>
         </details>
+        <p class="note"><a href="/help/">PasteSlip Help</a> · <a href="/privacy/">Privacy policy</a></p>
       </section>
     </div>
     <section class="support" id="support" aria-labelledby="support-title">
-      <div><h2 id="support-title">Support PasteSlip</h2><p>The app is free. If it saves you time, choose a one-time amount to support development.</p></div>
-      <a href="https://buy.stripe.com/4gM9AS9172eGeva5jP5sA0V?client_reference_id=pasteslip_site" class="contribute" rel="noreferrer">Pay what you want <span aria-hidden="true">↗</span></a>
+      <div><h2 id="support-title">Support PasteSlip</h2><p>If PasteSlip brought back a clip you needed, you can make a one-time contribution to its development. The full app is free to download and use.</p></div>
+      <a href="https://buy.stripe.com/4gM9AS9172eGeva5jP5sA0V?client_reference_id=pasteslip_site" class="contribute" rel="noreferrer">Choose an amount <span aria-hidden="true">↗</span></a>
     </section>
   </main>
-  <footer class="shell footer"><span>PasteSlip by <a href="https://pabloio.com">Pablo IO</a></span><a href="https://github.com/pabloiocom/pasteslip">Source code ↗</a></footer>
+  <footer class="shell footer"><span>PasteSlip by <a href="https://pabloio.com">Pablo IO</a></span><nav aria-label="Footer"><a href="/help/">Help</a><a href="/privacy/">Privacy</a><a href="https://github.com/pabloiocom/pasteslip">Source code ↗</a></nav></footer>
 </body>
 </html>

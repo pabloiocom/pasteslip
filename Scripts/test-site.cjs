@@ -14,7 +14,7 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', mp4: 
 const csp = fs.readFileSync(path.join(root, '_headers'), 'utf8').match(/Content-Security-Policy: (.+)/)[1];
 const server = http.createServer((req, res) => {
   const name = new URL(req.url, 'http://localhost').pathname;
-  const file = path.resolve(root, '.' + (name === '/' ? '/index.html' : name));
+  const file = path.resolve(root, '.' + (name.endsWith('/') ? name + 'index.html' : name));
   const type = types[path.extname(file).slice(1)];
   if (!file.startsWith(root + path.sep) || !type || !fs.existsSync(file)) return res.writeHead(404).end();
   const size = fs.statSync(file).size;
@@ -134,7 +134,13 @@ async function exercise(browser, engine, url, width, height) {
   assert.equal(await p.locator('#demos video').count(), 2);
   for (const film of films) await checkSurface(p, film);
   assert.doesNotMatch(await p.locator('#demo-description').textContent(), /crop|redact|kyoto/i);
-  assert.match(await p.locator('#install').innerText(), /Clip together[\s\S]*clipboard/i);
+  assert.match(await p.locator('a.download').innerText(), /download free for mac/i);
+  await p.locator('a.preview-help').click();
+  await p.waitForURL('**/#install');
+  assert.match(await p.locator('#install ol').innerText(), /24 Mercer Street[\s\S]*4826[\s\S]*Notes[\s\S]*Mercer[\s\S]*Return[\s\S]*⌘V/);
+  const grouping = p.locator('#install details').filter({ hasText: 'How do I paste both copies?' });
+  await grouping.locator('summary').click();
+  assert.match(await grouping.innerText(), /Clip together[\s\S]*clipboard/i);
   assert.match(await p.locator('#shortcuts').innerText(), /Clip together/i);
   assert.match(await p.locator('#shortcuts').innerText(), /Paste text and images into chat/i);
   assert.match(await p.locator('#install').innerText(), /Paste into chat[\s\S]*Copy in parts/);
@@ -158,6 +164,12 @@ async function exercise(browser, engine, url, width, height) {
     assert.equal(download.suggestedFilename(), 'PasteSlip.dmg');
     assert.equal(hash(fs.readFileSync(await download.path())), disk);
     assert.equal(new URL(await p.locator('.contribute').getAttribute('href')).hostname, 'buy.stripe.com');
+    for (const [pathname, heading] of [['/help/', 'PasteSlip Help'], ['/privacy/', 'Privacy Policy']]) {
+      const guide = await p.request.get(new URL(pathname, url).href);
+      assert.equal(guide.status(), 200);
+      assert.match(await guide.text(), new RegExp('<h1>' + heading + '</h1>', 'i'));
+      assert(await p.locator('footer a[href="' + pathname + '"]').isVisible());
+    }
   }
   assert.deepEqual(errors, []);
   await p.close();
