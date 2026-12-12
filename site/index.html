@@ -14,15 +14,15 @@
   <meta property="og:description" content="Find earlier copies and save a note, a link and a screenshot as one clip. Your clipboard history stays on your Mac.">
   <meta property="og:image" content="https://pasteslip.com/media/pasteslip-clip-together.jpg">
   <meta property="og:image:alt" content="PasteSlip with a meeting time, a station platform and a Kyoto train ticket selected in order">
-  <link rel="stylesheet" href="/styles.css?v=1.3.0-5">
-  <script src="/app.js?v=1.3.0-5" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=1.3.1-6">
+  <script src="/app.js?v=1.3.1-6" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "PasteSlip",
     "applicationCategory": "UtilitiesApplication",
-    "softwareVersion": "1.3.0",
+    "softwareVersion": "1.3.1",
     "operatingSystem": "macOS 13 or later",
     "url": "https://pasteslip.com/",
     "downloadUrl": "https://pasteslip.com/downloads/PasteSlip.dmg",
@@ -56,7 +56,7 @@
       <div class="hero-copy">
         <h1 id="hero-title">Copy it once.<br>Paste it <em>again.</em></h1>
         <p class="intro">Find yesterday’s link. Search inside a screenshot. Save both with a note as one clip you can paste again. Your history stays on your Mac.</p>
-        <a class="download" href="/downloads/PasteSlip.dmg?v=1.3.0-5" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download for Mac</a>
+        <a class="download" href="/downloads/PasteSlip.dmg?v=1.3.1-6" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download for Mac</a>
         <p class="compatibility">Free preview · macOS 13+ · Apple silicon &amp; Intel</p>
         <a class="preview-help" href="#first-open">First time opening PasteSlip?</a>
       </div>
@@ -90,7 +90,7 @@
         <thead>
           <tr>
             <th scope="col">In clipboard history</th>
-            <th scope="col">PasteSlip<small>1.3.0</small></th>
+            <th scope="col">PasteSlip<small>1.3.1</small></th>
             <th scope="col">Maccy<small>2.8</small></th>
             <th scope="col">macOS<small>Spotlight</small></th>
           </tr>
@@ -110,7 +110,7 @@
         <summary>Sources and versions</summary>
         <p>Checks show built-in actions in each clipboard. Dashes mark actions we couldn’t verify in that version. macOS also offers image editing in Preview and screenshot file search in Spotlight.</p>
         <ul>
-          <li>PasteSlip 1.3.0 · <a href="https://github.com/pabloiocom/pasteslip/blob/main/README.md">Features and shortcuts</a> · <a href="https://github.com/pabloiocom/pasteslip/blob/main/Scripts/ClipboardCheck.swift">Clip together test</a></li>
+          <li>PasteSlip 1.3.1 · <a href="https://github.com/pabloiocom/pasteslip/blob/main/README.md">Features and shortcuts</a> · <a href="https://github.com/pabloiocom/pasteslip/blob/main/Scripts/ClipboardCheck.swift">Clip together test</a></li>
           <li>Maccy 2.8 · <a href="https://github.com/p0deje/Maccy/tree/2.8.0#usage">Usage and requirements</a> · <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Observables/AppState.swift#L8-L13">Multiple selection</a> · <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Views/ItemEditorView.swift#L32-L45">Editing</a> · <a href="https://github.com/p0deje/Maccy/releases/tag/2.4.0">Image search</a></li>
           <li>macOS · <a href="https://support.apple.com/en-us/guide/mac-help/mchl40d5b86b/27/mac/27">Clipboard history</a> · <a href="https://support.apple.com/en-us/102646">Screenshot shortcuts</a> · <a href="https://www.apple.com/os/pdf/All_New_Features_macOS_Tahoe_Sept_2025.pdf#page=6">Search screenshot files</a></li>
         </ul>
@@ -123,6 +123,7 @@
           <div><dt>Open clipboard history</dt><dd aria-label="Shift Command C"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
           <div><dt>Select or deselect a clip</dt><dd aria-label="Command Return"><kbd>⌘</kbd><kbd>↩</kbd></dd></div>
           <div><dt>Clip together (two or more checked)</dt><dd aria-label="Return"><kbd>↩</kbd></dd></div>
+          <div><dt>Paste text and images into chat</dt><dd aria-label="Option Return"><kbd>⌥</kbd><kbd>↩</kbd></dd></div>
           <div><dt>Crop or redact an image</dt><dd aria-label="Command E"><kbd>⌘</kbd><kbd>E</kbd></dd></div>
           <div><dt>Copy text from an image</dt><dd aria-label="Option Command C"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
           <div><dt>Capture the display under the pointer</dt><dd aria-label="Option Shift Command 3"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>3</kbd></dd></div>
@@ -132,11 +133,12 @@
       <section id="install" aria-labelledby="install-title">
         <h2 id="install-title">Install on Mac</h2>
         <ol>
-          <li>Open the <a href="/downloads/PasteSlip.dmg?v=1.3.0-5" download="PasteSlip.dmg">PasteSlip 1.3.0 disk image</a>.</li>
+          <li>Open the <a href="/downloads/PasteSlip.dmg?v=1.3.1-6" download="PasteSlip.dmg">PasteSlip 1.3.1 disk image</a>.</li>
           <li>Drag PasteSlip into Applications and open it.</li>
           <li>Copy a few things. Press ⇧⌘C and click the checklist beside search. Pick two or more clips in order, then click <strong>Clip together</strong> or press Return.</li>
           <li>Your new clip is in history and on the clipboard. Pin it for later, press Return again to choose it, or close the popup and paste with ⌘V.</li>
         </ol>
+        <p class="note">Pasting into ChatGPT? Click <strong>Paste into chat</strong> on the saved clip. Your text stays editable and each picture becomes an attachment. If direct paste is unavailable, choose <strong>Copy in parts</strong>.</p>
         <p id="first-open" class="note">Apple hasn’t notarized this preview yet. If macOS blocks first launch, follow <a href="https://support.apple.com/en-us/102445">Apple’s first-open instructions</a>.</p>
         <details><summary>Privacy and permissions</summary>
           <p>History stays on this Mac as JSON and PNG files. PasteSlip reads image text on-device. Edits create a new copy. You can delete an edited or combined clip and its originals separately. Unpinned clips follow your history limit.</p>

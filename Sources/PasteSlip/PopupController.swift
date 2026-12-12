@@ -31,6 +31,8 @@ final class ClipPanel: NSPanel {
         }
         switch shortcuts.command(for: event) {
         case .markItem: popup?.toggleMarkedItem()
+        case .pasteIntoChat:
+            if !event.isARepeat { popup?.pasteSelectedIntoChat() }
         case .editImage: popup?.editSelectedImage()
         case .copyImageText: popup?.copySelectedImageText()
         case .togglePin: popup?.togglePinSelected()
@@ -119,6 +121,7 @@ final class PopupController: NSObject {
     private var thumbCache: [UUID: NSImage] = [:]
     private var previewCache: [UUID: NSImage] = [:]
     private var previousApp: NSRunningApplication?
+    private var chatDestination: ChatDestination?
     private var lastHiddenAt = Date.distantPast
 
     /// Set by StatusItemController so the hotkey can also drop from the icon.
@@ -409,11 +412,15 @@ final class PopupController: NSObject {
     }
 
     func show(under button: NSStatusBarButton?) {
+        paster.cancelPendingPaste()
         if let editor {
             editor.showWindow(nil)
             return
         }
         previousApp = NSWorkspace.shared.frontmostApplication
+        // Remember the original field before the popup's search field takes focus.
+        let hasImages = store.items.contains { $0.kind == .image || $0.supportsChatPaste }
+        chatDestination = hasImages ? paster.chatDestination(previousApp) : nil
         combining = false
         selection = ClipSelection()
         searchField.stringValue = ""
@@ -472,6 +479,7 @@ final class PopupController: NSObject {
         previewPanel.hide()
         previewToken = nil
         panel.orderOut(nil)
+        chatDestination = nil
         thumbCache.removeAll()
         previewCache.removeAll()
     }
@@ -667,6 +675,10 @@ final class PopupController: NSObject {
     private func choose(item: ClipItem) {
         if combining {
             mark(item.id)
+            return
+        }
+        if item.supportsChatPaste, Paster.shouldPasteAsChat(previousApp) {
+            performChatAction(for: item.id)
             return
         }
         paste([item])
@@ -990,12 +1002,17 @@ extension PopupController: NSTableViewDataSource, NSTableViewDelegate {
                     detail = item.preview
                 }
             }
+            let chatTitle = !combining && item.supportsChatPaste
+                ? (chatDestination != nil ? "Paste into chat" : "Copy in parts…") : nil
             cell.configure(item: item, title: title, subtitle: detail,
                            shortcut: combining ? nil : shortcut, image: thumbnail(for: imageItem),
                            combining: combining, number: selection.ids.firstIndex(of: item.id).map { $0 + 1 },
-                           hasText: text != nil)
+                           hasText: text != nil, chatTitle: chatTitle)
             cell.edit = { [weak self] in self?.editImage(item) }
             cell.copyText = { [weak self] in self?.copyImageText(item) }
+            if chatTitle != nil {
+                cell.chatAction = { [weak self, id = item.id] in self?.performChatAction(for: id) }
+            }
             return cell
         case .empty(let message):
             let cell = menuRowCell(for: tableView)
@@ -1140,6 +1157,71 @@ extension PopupController {
         } catch { showFailure(error) }
     }
 
+    func pasteSelectedIntoChat() {
+        guard !combining, let item = selectedItem, item.supportsChatPaste else { NSSound.beep(); return }
+        performChatAction(for: item.id)
+    }
+
+    private func performChatAction(for id: UUID) {
+        guard !combining, let item = store.items.first(where: { $0.id == id }), item.supportsChatPaste else { return }
+        guard let chatDestination else {
+            // Without direct paste, each menu choice copies only the requested
+            // part and returns focus to the destination for a manual paste.
+            guard let found = locate(id) else { return }
+            select(pane: found.pane, row: found.row)
+            let target = table(for: found.pane)
+            let rect = target.rect(ofRow: found.row)
+            let menu = NSMenu()
+            addCopyParts(of: item, to: menu)
+            menu.popUp(positioning: menu.items.first, at: NSPoint(x: rect.midX, y: rect.midY), in: target)
+            return
+        }
+        do {
+            try paster.pasteIntoChat(item, from: store, destination: chatDestination) { [weak self] error in
+                // A cancelled sequence may mean the user switched destinations.
+                // Never activate PasteSlip or reclaim focus from their new window.
+                guard let self else { return }
+                NSSound.beep()
+                NSAccessibility.post(element: self.panel, notification: .announcementRequested, userInfo: [
+                    .announcement: error.localizedDescription,
+                    .priority: NSAccessibilityPriorityLevel.high.rawValue
+                ])
+            }
+            hide()
+            store.touch(id)
+        } catch { showFailure(error) }
+    }
+
+    private func addCopyParts(of item: ClipItem, to menu: NSMenu) {
+        func add(_ title: String, imageNumber: Int) {
+            let option = menu.addItem(withTitle: title, action: #selector(copyChatPart(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = item.id
+            option.tag = imageNumber
+        }
+        if !item.text.isEmpty { add("Copy text", imageNumber: 0) }
+        var imageNumber = 0
+        for part in item.flattened where part.kind == .image {
+            imageNumber += 1
+            add("Copy image \(imageNumber)", imageNumber: imageNumber)
+        }
+    }
+
+    @objc private func copyChatPart(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID,
+              let item = store.items.first(where: { $0.id == id }), item.supportsChatPaste else { return }
+        do {
+            let index = sender.tag == 0 ? nil : sender.tag - 1
+            try paster.copyChatPart(item, imageIndex: index, from: store)
+            hide()
+            store.touch(id)
+        } catch { showFailure(error) }
+    }
+
+    @objc private func chatFromMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { performChatAction(for: id) }
+    }
+
     private func showFailure(_ error: Error) {
         let alert = NSAlert()
         alert.messageText = error.localizedDescription
@@ -1168,6 +1250,13 @@ extension PopupController {
         }
         add(selection.ids.contains(item.id) ? "Remove from Selection" : "Add to Selection",
             #selector(markFromMenu(_:)), .markItem)
+        if !combining, item.supportsChatPaste {
+            menu.addItem(.separator())
+            if chatDestination != nil {
+                add("Paste into chat", #selector(chatFromMenu(_:)), .pasteIntoChat)
+            }
+            addCopyParts(of: item, to: menu)
+        }
         if item.kind == .image {
             add("Crop or Redact…", #selector(editFromMenu(_:)), .editImage)
             if store.recognizedText(for: item.id) != nil {

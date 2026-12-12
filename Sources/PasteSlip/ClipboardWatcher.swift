@@ -9,14 +9,21 @@ final class ClipboardWatcher {
     static let maxImageBytes = ClipboardImage.maxStoredBytes
     private static let jpegType = NSPasteboard.PasteboardType("public.jpeg")
 
-    private var lastChangeCount = NSPasteboard.general.changeCount
+    private let pasteboard: NSPasteboard
+    private var lastChangeCount: Int
+
+    init(pasteboard: NSPasteboard = .general) {
+        self.pasteboard = pasteboard
+        lastChangeCount = pasteboard.changeCount
+    }
+
     private var timer: Timer?
     private let imageQueue = DispatchQueue(label: "com.pabloio.pasteslip.image-capture", qos: .userInitiated)
 
     /// Ignore only the exact clipboard revision written by PasteSlip. A user
     /// copy immediately after a paste must still be recorded on the next poll.
     func didWrite(_ pasteboard: NSPasteboard) {
-        if pasteboard.name == .general { lastChangeCount = pasteboard.changeCount }
+        if pasteboard.name == self.pasteboard.name { lastChangeCount = pasteboard.changeCount }
     }
 
     var onCapture: ((ClipContent, String?) -> Void)?
@@ -42,7 +49,7 @@ final class ClipboardWatcher {
     }
 
     private func check() {
-        let pb = NSPasteboard.general
+        let pb = pasteboard
         guard pb.changeCount != lastChangeCount else { return }
         lastChangeCount = pb.changeCount
 

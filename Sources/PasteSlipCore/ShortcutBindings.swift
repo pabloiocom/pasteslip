@@ -19,7 +19,7 @@ public struct ShortcutModifiers: OptionSet, Codable, Hashable {
 public enum ShortcutAction: String, CaseIterable {
     case openHistory, captureDisplay
     case togglePin, deleteItem, clearAll, preferences, quit
-    case markItem, editImage, copyImageText
+    case markItem, pasteIntoChat, editImage, copyImageText
     case quickPaste, quickPasteAlternate, pinnedPaste
 
     public var title: String {
@@ -27,6 +27,7 @@ public enum ShortcutAction: String, CaseIterable {
         case .openHistory: return "Open clipboard history"
         case .captureDisplay: return "Capture active display"
         case .markItem: return "Add or remove from selection"
+        case .pasteIntoChat: return "Paste into chat or copy in parts"
         case .editImage: return "Crop or redact image"
         case .copyImageText: return "Copy text from image"
         case .togglePin: return "Pin or unpin item"
@@ -55,6 +56,7 @@ public enum ShortcutAction: String, CaseIterable {
         case .openHistory: return .init(8, [.command, .shift])
         case .captureDisplay: return .init(20, [.command, .shift, .option])
         case .markItem: return .init(36, .command)
+        case .pasteIntoChat: return .init(36, .option)
         case .editImage: return .init(14, .command)
         case .copyImageText: return .init(8, [.option, .command])
         case .togglePin: return .init(35, .command)
@@ -85,6 +87,24 @@ public struct ShortcutBindings: Codable, Equatable {
     private var layoutDefaults: [ShortcutAction: ShortcutBinding] = [:]
     private enum CodingKeys: String, CodingKey { case overrides }
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        overrides = try container.decode([String: ShortcutBinding].self, forKey: .overrides)
+        // An older installation may already use Option-Return. Keep that
+        // command and assign the new popup action a free Return combination.
+        let chat = ShortcutAction.pasteIntoChat
+        guard overrides[chat.rawValue] == nil, overrides.values.contains(chat.original) else { return }
+        for mask in UInt8(1)...15 {
+            let modifiers = ShortcutModifiers(rawValue: mask)
+            guard modifiers != .shift else { continue }
+            let candidate = ShortcutBinding(chat.original.keyCode, modifiers)
+            if !ShortcutAction.allCases.contains(where: { self[$0] == candidate }) {
+                self[chat] = candidate
+                break
+            }
+        }
+    }
 
     public mutating func setDefaultKeyCode(_ code: UInt16, for action: ShortcutAction) {
         layoutDefaults[action] = ShortcutBinding(code, action.original.modifiers)

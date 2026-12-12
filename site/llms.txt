@@ -6,7 +6,7 @@ PasteSlip is a free, open-source clipboard history app for macOS 13 Ventura or l
 
 ## Download and support
 
-- PasteSlip 1.3.0 build 5 is a universal, ad-hoc signed preview disk image. Open it, drag PasteSlip into Applications and open the app. Apple has yet to notarize this preview. [Download for Mac](https://pasteslip.com/downloads/PasteSlip.dmg)
+- PasteSlip 1.3.1 build 6 is a universal, ad-hoc signed preview disk image. Open it, drag PasteSlip into Applications and open the app. Apple has yet to notarize this preview. [Download for Mac](https://pasteslip.com/downloads/PasteSlip.dmg)
 - [Website and first-open information](https://pasteslip.com/#first-open)
 - The app is free. Visitors can choose a one-time amount to support development. [Optional support](https://pasteslip.com/#support)
 - The source is available under GPL-3.0-only. [Source and build instructions](https://github.com/pabloiocom/pasteslip)
@@ -18,6 +18,7 @@ PasteSlip is a free, open-source clipboard history app for macOS 13 Ventura or l
 - Press ⌘E on an image to crop it or cover a region in solid black. Apply saves a flattened PNG as a new clip. The original remains in history until deleted or evicted.
 - Open the checklist beside search and check two or more clips in the order you want. You can also use ⌘↩ to check each clip. Click **Clip together** or press Return to save the selection as one clip in history and put it on the clipboard.
 - The new clip is selected. Press Return again to choose it as usual, press ⌘V in your app while it’s on the clipboard, or pin it for later. You can delete the combined clip and its originals separately. The usual history limit applies to unpinned items.
+- To paste a saved clip into a chat, focus the chat box, open PasteSlip and choose **Paste into chat** (⌥↩). PasteSlip pastes the text, then each image separately. The receiving app handles attachments. With direct paste off or Accessibility unavailable, choose **Copy in parts** and paste each part manually.
 - Rich-text destinations that accept attachments can receive images and text together. Plain-text fields receive the selected text and links. A file selection can contain multiple Finder files.
 - Press ⌥⇧⌘3 to capture the display under the pointer. This optional action requires Screen Recording permission.
 - Use the gear beside search to change shortcuts, row spacing, appearance or tint. The ellipsis opens About, Clear All History and Quit.

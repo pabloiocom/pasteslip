@@ -27,7 +27,7 @@ Apple Vision reads text in stored image clips locally. PasteSlip keeps the recog
 
 **Clip together** saves an ordered copy in your local history and puts it on the clipboard without sending a paste command. Deleting a source clip leaves the combined copy available, and deleting the combined clip leaves its sources available. To remove a detail from history, delete every clip that contains it, including pins. Shared image files remain until you remove the last saved copy that uses them. Finder clips store paths to the files.
 
-When you paste the saved clip, rich-text and HTML destinations can receive the selected images and text in order. The plain-text representation includes only the selected text clips. The image’s search index stays in PasteSlip. [Combined paste formats](Sources/PasteSlip/CombinedPaste.swift)
+When you paste the saved clip, rich-text and HTML destinations can receive the selected images and text in order. The plain-text representation includes only the selected text clips. A group with one image also offers that image as PNG and TIFF. The image’s search index stays in PasteSlip. [Combined paste formats](Sources/PasteSlip/CombinedPaste.swift)
 
 ## macOS permissions
 
@@ -36,3 +36,9 @@ Pasteboard access lets PasteSlip record changes that other apps make to the clip
 ## Report a vulnerability
 
 Email **pablo@pabloio.com** with the PasteSlip version, macOS version and steps that reproduce the issue using invented clipboard content.
+
+## Pasting attachments into chat
+
+**Paste into chat** uses direct paste. It puts the selected text and then each picture on the system clipboard separately, with one ⌘V per part. Other apps with clipboard access may see these temporary items. PasteSlip checks the target app, available window and focus identifiers, and clipboard revision as it goes. It restores the combined item unless a newer copy has replaced it. If you interrupt a paste, check your draft for missing parts.
+
+PasteSlip sends no Return key. A chat service can upload an image as soon as it is attached, before you send a message. The receiving app controls upload limits and accepted formats. **Copy in parts** lets you handle each paste manually without Accessibility access. [Chat paste implementation](Sources/PasteSlip/ChatPaste.swift)

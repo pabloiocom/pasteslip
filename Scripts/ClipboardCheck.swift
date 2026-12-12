@@ -10,7 +10,10 @@ struct ClipboardCheck {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = HistoryStore(directory: directory)
-        let paster = Paster(watcher: ClipboardWatcher(), pasteboard: board)
+        let watcher = ClipboardWatcher(pasteboard: board)
+        var recaptured = 0
+        watcher.onCapture = { _, _ in recaptured += 1 }
+        let paster = Paster(watcher: watcher, pasteboard: board)
         let issue = store.add(.text("Sync failed <E-409> & retry"))
         let url = store.add(.text("https://example.test/issue/23"))
         var selection = ClipSelection()
@@ -60,13 +63,17 @@ struct ClipboardCheck {
         bar.update(ordered)
         precondition(submit.isEnabled && submit.accessibilityLabel() == "Clip together")
         let prepared = try CombinedPaste(items: ordered, store: store)
+        precondition(prepared.images == [output] && prepared.plainText == url.text + "\n" + issue.text)
         let joined = try store.clipTogether(ordered)
         precondition(joined.flattened.map(\.id) == selection.ids)
         try paster.copy(prepared)
+        verifyRedactedImage(output, on: board)
+        watcher.checkNow()
+        precondition(recaptured == 0, "Clip together recaptured its own pasteboard write")
         let imported = NSTextView(frame: NSRect(x: 0, y: 0, width: 500, height: 400))
         imported.isRichText = true
         imported.importsGraphics = true
-        precondition(imported.readSelection(from: board, type: .rtfd))
+        precondition(imported.readSelection(from: board))
         let result = imported.attributedString()
         precondition(result.string == url.text + "\n\u{fffc}\n" + issue.text)
         let attachment = result.attribute(.attachment, at: url.text.utf16.count + 1,
@@ -89,11 +96,26 @@ struct ClipboardCheck {
             fatalError("Mixed file paste should be rejected")
         } catch CombinedPaste.Failure.mixedFiles { precondition(board.changeCount == previous) }
         let fileClip = try store.clipTogether([files, more])
+        let preparedFiles = try CombinedPaste(items: [fileClip], store: store)
+        precondition(preparedFiles.images.isEmpty && preparedFiles.plainText.isEmpty)
         try paster.paste([fileClip], from: store, previousApp: nil)
         let received = board.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]
         precondition(received?.map(\.path) == [files.text, more.text])
         try paster.paste([edited], from: store, previousApp: nil)
         precondition(board.data(forType: .png) == output && board.string(forType: .string) == nil)
+        let twoImages = try CombinedPaste(items: [edited, url, original], store: store)
+        precondition(twoImages.images == [output, store.imageData(for: original)!] && twoImages.plainText == url.text)
+        try paster.copy(twoImages)
+        precondition(board.availableType(from: [.png, .tiff]) == nil, "A single image cannot represent both selected images")
+        imported.string = ""
+        precondition(imported.readSelection(from: board))
+        let twoAttachments = imported.attributedString()
+        precondition(twoAttachments.string == "\u{fffc}\n" + url.text + "\n\u{fffc}")
+        var embeddedImages: [Data] = []
+        twoAttachments.enumerateAttribute(.attachment, in: NSRange(location: 0, length: twoAttachments.length)) { value, _, _ in
+            if let data = (value as? NSTextAttachment)?.fileWrapper?.regularFileContents { embeddedImages.append(data) }
+        }
+        precondition(embeddedImages == twoImages.images)
         store.delete(edited.id)
         selection.retainExisting(in: store.items)
         precondition(selection.ids == [url.id, issue.id])
@@ -105,10 +127,13 @@ struct ClipboardCheck {
         reopened.load()
         let saved = reopened.items.first(where: { $0.id == joined.id })!
         try paster.paste([saved], from: reopened, previousApp: nil)
+        verifyRedactedImage(output, on: board)
+        watcher.checkNow()
+        precondition(recaptured == 0, "Reusing a saved group recaptured its own pasteboard write")
         precondition(board.string(forType: .html) == html)
         precondition(board.string(forType: .string) == url.text + "\n" + issue.text)
         imported.string = ""
-        precondition(imported.readSelection(from: board, type: .rtfd))
+        precondition(imported.readSelection(from: board))
         let second = imported.attributedString()
         precondition(second.string == url.text + "\n\u{fffc}\n" + issue.text)
         let restored = second.attribute(.attachment, at: url.text.utf16.count + 1,
@@ -119,6 +144,25 @@ struct ClipboardCheck {
         try paster.paste([extended], from: reopened, previousApp: nil)
         precondition(board.string(forType: .string) == plan.text + "\n" + url.text + "\n" + issue.text)
         precondition(board.string(forType: .html) == plan.text + "<br>" + html)
-        print("PASS • Clip together, ordered text, rich text view, redacted attachment, HTML escaping, file URLs, single PNG, deletion, relaunch and reuse")
+        do {
+            try ChatPasteCheck.run(store: reopened, saved: saved, otherImage: original)
+        } catch {
+            fputs("FAIL • " + error.localizedDescription + "\n", stderr)
+            exit(1)
+        }
+        print("PASS • Clip together, default rich paste, ordered attachments, redacted PNG/TIFF, HTML and text, file URLs, private-board suppression, deletion and reuse after relaunch")
+    }
+
+    private static func verifyRedactedImage(_ expectedPNG: Data, on board: NSPasteboard) {
+        precondition(board.pasteboardItems?.count == 1)
+        precondition(board.availableType(from: [.png, .tiff]) == .png, "Image-only receiver cannot find a PNG")
+        precondition(board.data(forType: .png) == expectedPNG)
+        precondition(NSImage(pasteboard: board) != nil)
+        guard let tiff = board.data(forType: .tiff), let bitmap = NSBitmapImageRep(data: tiff) else {
+            fatalError("TIFF-only receiver could not import the redacted image")
+        }
+        precondition(bitmap.pixelsWide == 100 && bitmap.pixelsHigh == 80)
+        let redaction = bitmap.colorAt(x: 50, y: 40)!
+        precondition(redaction.redComponent == 0 && redaction.alphaComponent == 1)
     }
 }

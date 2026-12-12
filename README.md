@@ -6,7 +6,7 @@ PasteSlip keeps a searchable clipboard history in your Mac’s menu bar. Find an
 
 ## Install on your Mac
 
-PasteSlip 1.3.0 build 5 is a universal disk image that runs on Apple silicon and Intel Macs with macOS 13 Ventura or later. Open the disk image, drag **PasteSlip** into **Applications**, then open the app. Click the clipboard in your menu bar or press `⇧⌘C` to see your history. [Download for Mac](https://pasteslip.com/downloads/PasteSlip.dmg?v=1.3.0-5)
+PasteSlip 1.3.1 build 6 is a universal disk image that runs on Apple silicon and Intel Macs with macOS 13 Ventura or later. Open the disk image, drag **PasteSlip** into **Applications**, then open the app. Click the clipboard in your menu bar or press `⇧⌘C` to see your history. [Download for Mac](https://pasteslip.com/downloads/PasteSlip.dmg?v=1.3.1-6)
 
 This preview uses an ad-hoc signature. Apple has yet to notarize it, so macOS can block its first launch. [First-open information](https://pasteslip.com/#first-open)
 
@@ -16,6 +16,8 @@ This preview uses an ad-hoc signature. Apple has yet to notarize it, so macOS ca
 - **Crop or redact.** Select an image and press `⌘E`. Drag around the area to keep, or choose **Redact** and drag over a detail to cover it in solid black. **Undo** reverses an edit before you apply it. **Apply** adds a flattened PNG called **Edited screenshot**. The original stays in history until deleted or evicted.
 - **Clip together.** Click the checklist beside search. Pick a meeting time, a platform and an edited ticket in the order you want them to appear. You can also use `⌘↩` on each highlighted clip. The numbers follow your choices across searches. Click a numbered clip to remove it. Select it again to put it last.
 - **Save and reuse.** With at least two clips selected, click **Clip together** or press `↩`. PasteSlip saves one item in history, copies it to the clipboard and keeps the popup open. Press `⌘P` to pin it, choose it with Return, or paste it later with `⌘V` in your app. You can still use the originals separately.
+- **Paste into chat.** Click the message field, open PasteSlip and choose **Paste into chat** (`⌥↩`) on a saved group that contains images. In the ChatGPT Mac app, choosing the group with Return also uses this action. PasteSlip pastes the selected text as one editable message, then adds each image in selection order. Wait for attachments to appear before switching fields. You decide when to send. A single `⌘V` in a browser may paste only text.
+- **Copy in parts.** If direct paste is off or Accessibility is unavailable, choose **Copy in parts…** on the saved group. Choose **Copy text** or **Copy image 1**, then press `⌘V` in the destination. Repeat for the other parts. You can also right-click the group to copy a part.
 - **Choose the format that fits.** A rich-text destination can receive text and images together. A plain-text field receives the selected text and links on separate lines. The receiving app chooses the format it supports. Combine Finder files in their own selection. Combined clips have a 40 MB limit, counting paths for Finder files.
 - **Keep a clip handy.** Press `⌘P` to pin it below the scrolling history. Right-click a pin to choose its shortcut letter. The default history holds 500 clips. Preferences also offers 100, 1,000 and 5,000. Pins count toward the limit and stay when older clips are evicted.
 
@@ -28,6 +30,7 @@ Hover over a copied image or a supported image file to see its preview and dimen
 | Open history from any app | `⇧⌘C` |
 | Capture the display under the pointer to the clipboard | `⌥⇧⌘3` |
 | Find and select a clip in the popup | Type to search, then `↑` or `↓` |
+| Paste into chat or copy in parts on a saved clip with images | `⌥↩` |
 | Clip together in selection mode (2+ clips) or choose a single clip in normal mode | `↩` |
 | Add or remove the highlighted clip from the selection | `⌘↩` |
 | Crop or redact the selected image | `⌘E` |

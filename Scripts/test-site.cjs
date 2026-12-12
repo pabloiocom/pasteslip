@@ -46,6 +46,8 @@ async function exercise(browser, engine, url, width, height) {
   assert.match(story, /Kyoto[\s\S]*Clip together[\s\S]*history/i);
   assert.match(await p.locator('#install').innerText(), /Clip together[\s\S]*clipboard/i);
   assert.match(await p.locator('#shortcuts').innerText(), /Clip together/i);
+  assert.match(await p.locator('#shortcuts').innerText(), /Paste text and images into chat/i);
+  assert.match(await p.locator('#install').innerText(), /Paste into chat[\s\S]*Copy in parts/);
   const toggle = p.locator('.demo-toggle');
   const sound = p.locator('.sound');
   const slider = p.getByRole('slider', { name: 'Demo position' });

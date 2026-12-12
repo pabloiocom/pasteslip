@@ -13,8 +13,10 @@ final class MenuRowCell: NSTableCellView {
     private let position = NSTextField(labelWithString: "")
     private let editButton = NSButton()
     private let textButton = NSButton()
+    private let chatButton = NSButton()
     var edit: (() -> Void)?
     var copyText: (() -> Void)?
+    var chatAction: (() -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -51,7 +53,13 @@ final class MenuRowCell: NSTableCellView {
 
         configureButton(editButton, symbol: "crop", action: #selector(startEditing))
         configureButton(textButton, symbol: "text.viewfinder", action: #selector(copyRecognizedText))
-        let stack = NSStackView(views: [position, symbol, thumbnail, labels, textButton, editButton, shortcutLabel])
+        chatButton.controlSize = .small
+        chatButton.bezelStyle = .rounded
+        chatButton.target = self
+        chatButton.action = #selector(performChatAction)
+        chatButton.setContentHuggingPriority(.required, for: .horizontal)
+        chatButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let stack = NSStackView(views: [position, symbol, thumbnail, labels, textButton, editButton, chatButton, shortcutLabel])
         stack.orientation = .horizontal
         stack.distribution = .fill
         stack.spacing = 9
@@ -87,10 +95,12 @@ final class MenuRowCell: NSTableCellView {
 
     @objc private func startEditing() { edit?() }
     @objc private func copyRecognizedText() { copyText?() }
+    @objc private func performChatAction() { chatAction?() }
 
     func configure(item: ClipItem?, title: String, subtitle detail: String? = nil,
                    shortcut: String? = nil, image: NSImage? = nil,
-                   combining: Bool = false, number: Int? = nil, hasText: Bool = false) {
+                   combining: Bool = false, number: Int? = nil, hasText: Bool = false,
+                   chatTitle: String? = nil) {
         titleLabel.stringValue = title
         titleLabel.textColor = item == nil ? .secondaryLabelColor : .labelColor
         subtitle.stringValue = detail ?? ""
@@ -102,6 +112,12 @@ final class MenuRowCell: NSTableCellView {
         shortcutLabel.textColor = .secondaryLabelColor
         editButton.isHidden = item?.kind != .image
         textButton.isHidden = !hasText
+        chatButton.isHidden = combining || chatTitle == nil
+        if let chatTitle {
+            chatButton.title = chatTitle
+            chatButton.setAccessibilityLabel(chatTitle)
+            chatButton.toolTip = chatTitle + "  " + ShortcutSettings.shared.display(for: .pasteIntoChat)
+        }
         for (button, action) in [(editButton, ShortcutAction.editImage), (textButton, .copyImageText)] {
             button.toolTip = action.title + "  " + ShortcutSettings.shared.display(for: action)
             button.setAccessibilityLabel(action.title)
@@ -134,5 +150,6 @@ final class MenuRowCell: NSTableCellView {
         }
         edit = nil
         copyText = nil
+        chatAction = nil
     }
 }

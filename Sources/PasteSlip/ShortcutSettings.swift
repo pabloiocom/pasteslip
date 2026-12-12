@@ -247,7 +247,8 @@ final class ShortcutSettings {
 
     func command(for event: NSEvent) -> ShortcutAction? {
         let pressed = ShortcutBinding(event.keyCode, ShortcutModifiers(event.modifierFlags))
-        return [.togglePin, .deleteItem, .clearAll, .preferences, .quit, .markItem, .editImage, .copyImageText].first { bindings[$0] == pressed }
+        return [.togglePin, .deleteItem, .clearAll, .preferences, .quit, .markItem,
+                .editImage, .copyImageText, .pasteIntoChat].first { bindings[$0] == pressed }
     }
 
     func quickIndex(for event: NSEvent) -> Int? {
