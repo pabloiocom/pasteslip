@@ -2,7 +2,7 @@ import AppKit
 import PasteSlipCore
 
 /// Shown only while gathering clips. The menu exposes the complete selection
-/// in paste order, including choices no longer visible in the current search.
+/// in selection order, including choices no longer visible in the current search.
 final class SelectionBar: NSView {
     private let summary = NSButton()
     private let submit = NSButton()
@@ -10,7 +10,7 @@ final class SelectionBar: NSView {
     private let rule = NSBox()
     private var clips: [ClipItem] = []
     var remove: ((UUID) -> Void)?
-    var performPaste: (() -> Void)?
+    var clipTogether: (() -> Void)?
     var stopCombining: (() -> Void)?
 
     override init(frame: NSRect) {
@@ -35,7 +35,7 @@ final class SelectionBar: NSView {
         submit.layer?.cornerRadius = 8
         submit.font = .systemFont(ofSize: 13, weight: .semibold)
         submit.target = self
-        submit.action = #selector(pasteSelection)
+        submit.action = #selector(combineSelection)
         for view in [summary, cancel, submit, rule] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -48,7 +48,7 @@ final class SelectionBar: NSView {
             summary.trailingAnchor.constraint(equalTo: cancel.leadingAnchor, constant: -12),
             cancel.trailingAnchor.constraint(equalTo: submit.leadingAnchor, constant: -12),
             submit.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            submit.widthAnchor.constraint(greaterThanOrEqualToConstant: 123),
+            submit.widthAnchor.constraint(greaterThanOrEqualToConstant: 132),
             submit.heightAnchor.constraint(equalToConstant: 29),
             submit.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 2),
             summary.centerYAnchor.constraint(equalTo: submit.centerYAnchor),
@@ -61,18 +61,18 @@ final class SelectionBar: NSView {
     func update(_ items: [ClipItem]) {
         clips = items
         let key = ShortcutSettings.shared.display(for: .markItem)
-        summary.title = clips.isEmpty ? "Click clips in order or press \(key)" : "Review selection "
+        summary.title = clips.isEmpty ? "Click clips in order or press \(key)" : clips.count == 1 ? "1 selected · Pick one more " : "Review \(clips.count) clips "
         summary.isEnabled = !clips.isEmpty
         summary.image = clips.isEmpty ? nil : NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
-        submit.isEnabled = !clips.isEmpty
-        let verb = Settings.pasteDirectly ? "Paste" : "Copy"
-        let quantity = clips.isEmpty ? "clips" : clips.count == 1 ? "1 clip" : "\(clips.count) clips"
-        submit.attributedTitle = NSAttributedString(string: "  \(verb) \(quantity)  ↩  ", attributes: [
-            .foregroundColor: clips.isEmpty ? NSColor.secondaryLabelColor : NSColor.black,
+        let ready = clips.count >= 2
+        submit.isEnabled = ready
+        submit.attributedTitle = NSAttributedString(string: "  Clip together  ↩  ", attributes: [
+            .foregroundColor: ready ? NSColor.black : NSColor.secondaryLabelColor,
             .font: NSFont.systemFont(ofSize: 13, weight: .semibold)
         ])
-        submit.setAccessibilityLabel("\(verb) \(quantity)")
-        submit.layer?.backgroundColor = (clips.isEmpty ? NSColor.quaternaryLabelColor : PopupAppearance.selectionColor).cgColor
+        submit.setAccessibilityLabel("Clip together")
+        submit.toolTip = ready ? "Save and copy one clip in selection order" : "Select at least two clips"
+        submit.layer?.backgroundColor = (ready ? PopupAppearance.selectionColor : NSColor.quaternaryLabelColor).cgColor
     }
 
     @objc private func showClips() {
@@ -90,6 +90,6 @@ final class SelectionBar: NSView {
     @objc private func removeClip(_ sender: NSMenuItem) {
         if let id = sender.representedObject as? UUID { remove?(id) }
     }
-    @objc private func pasteSelection() { performPaste?() }
+    @objc private func combineSelection() { clipTogether?() }
     @objc private func cancelSelection() { stopCombining?() }
 }

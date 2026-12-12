@@ -5,12 +5,21 @@ public enum ClipKind: String, Codable {
     case text
     case image
     case file
+    case combined
 }
 
 public struct ClipItem: Codable, Identifiable, Equatable {
     public let id: UUID
-    public let kind: ClipKind
-    /// Full text for .text, newline-joined absolute paths for .file, "" for .image.
+    // Older builds decode the entire history at once. Keep their known kind
+    // and a plain fallback on disk so a new clip cannot hide the other rows.
+    private let storedKind: ClipKind
+    public var kind: ClipKind { parts == nil ? storedKind : .combined }
+    /// Ordered, independent snapshots. Only a combined row has parts.
+    public let parts: [ClipItem]?
+    public var flattened: [ClipItem] { parts ?? [self] }
+    public static let maxCombinedBytes = 40_000_000
+
+    /// Text or newline-joined paths. Images never contribute text to a combined row.
     public var text: String
     /// Filename inside the store's images/ directory (image items only).
     public var imageFilename: String?
@@ -26,6 +35,12 @@ public struct ClipItem: Codable, Identifiable, Equatable {
     public var sourceApp: String?
     public var byteSize: Int
 
+    private enum CodingKeys: String, CodingKey {
+        case storedKind = "kind"
+        case id, parts, text, imageFilename, label, contentHash, createdAt, lastUsedAt
+        case pinned, pinnedAt, shortcutLetter, sourceApp, byteSize
+    }
+
     public init(
         id: UUID = UUID(),
         kind: ClipKind,
@@ -39,10 +54,12 @@ public struct ClipItem: Codable, Identifiable, Equatable {
         pinnedAt: Date? = nil,
         shortcutLetter: String? = nil,
         sourceApp: String? = nil,
-        byteSize: Int = 0
+        byteSize: Int = 0,
+        parts: [ClipItem]? = nil
     ) {
         self.id = id
-        self.kind = kind
+        self.parts = parts
+        self.storedKind = kind == .combined ? (parts?.first?.kind == .file ? .file : .text) : kind
         self.text = text
         self.imageFilename = imageFilename
         self.label = label
@@ -70,6 +87,10 @@ public struct ClipItem: Codable, Identifiable, Equatable {
             return "\(paths.count) files: \(names)"
         case .text:
             return ClipItem.collapse(text)
+        case .combined:
+            let descriptions = flattened.prefix(3).map(\.preview)
+            let summary = descriptions.joined(separator: " + ")
+            return Self.collapse(summary + (flattened.count > descriptions.count ? " + …" : ""))
         }
     }
 
@@ -112,10 +133,10 @@ public struct ClipItem: Codable, Identifiable, Equatable {
 
     /// Text used for search matching.
     public var searchableText: String {
-        var parts = [text]
-        if let label { parts.append(label) }
-        if let sourceApp { parts.append(sourceApp) }
-        return parts.joined(separator: " ")
+        var fields = [kind == .combined ? text.replacingOccurrences(of: "\n", with: " ") : text]
+        if let label { fields.append(label) }
+        if let sourceApp { fields.append(sourceApp) }
+        return fields.joined(separator: " ")
     }
 
     public static func collapse(_ s: String, limit: Int = 200) -> String {

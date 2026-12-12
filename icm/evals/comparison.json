@@ -2,7 +2,7 @@
   "product_columns": ["PasteSlip", "Maccy", "macOS"],
   "versions": {"Maccy": "2.8"},
   "features": [
-    {"topic": "ordered paste", "row_words": ["several", "order"], "expected": ["Yes", "Not verified", "Not verified"]},
+    {"topic": "save an ordered clip", "row_words": ["save", "several", "as one", "order"], "expected": ["Yes", "Not verified", "Not verified"]},
     {"topic": "edit stored screenshot", "row_words": ["crop", "redact"], "expected": ["Yes", "Not verified", "Not verified"]},
     {"topic": "direct pointer-display capture", "row_words": ["capture", "pointer"], "expected": ["Yes", "Not verified", "Not verified"]},
     {"topic": "clipboard image OCR", "row_words": ["words", "images"], "expected": ["Yes", "Yes", "Not verified"]},

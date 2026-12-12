@@ -39,9 +39,16 @@ final class Paster {
         try write([text as NSString])
     }
 
+    // A clipboard write alone never requests Accessibility or sends a keystroke.
+    func copy(_ prepared: CombinedPaste) throws {
+        try write(prepared.objects)
+    }
+
     func paste(_ items: [ClipItem], from store: HistoryStore, previousApp: NSRunningApplication?) throws {
         if items.count == 1, let item = items.first {
             switch item.kind {
+            case .combined:
+                try copy(CombinedPaste(items: [item], store: store))
             case .text:
                 try copyText(item.text)
             case .file:
@@ -57,8 +64,7 @@ final class Paster {
                 activeTIFFProvider = provider
             }
         } else {
-            let combined = try CombinedPaste(items: items, store: store)
-            try write(combined.objects)
+            try copy(CombinedPaste(items: items, store: store))
         }
 
         guard pasteboard.name == .general, Settings.pasteDirectly, ensureAccessibility(),

@@ -77,6 +77,30 @@ final class ImageTextTests: XCTestCase {
         XCTAssertNil(relaunched.recognizedText(for: item.id))
     }
 
+    func testRetainingAnImageInACombinedClipDoesNotRetainTheOriginalOCR() throws {
+        let store = HistoryStore(directory: directory)
+        let bytes = try png([("Private booking", 32)])
+        let original = store.add(.image(data: bytes, label: "Ticket"))
+        let caption = store.add(.text("Meeting point"))
+        let ready = expectation(description: "Only the original image gets an OCR entry")
+        store.startImageTextRecognition { id in
+            XCTAssertEqual(id, original.id)
+            ready.fulfill()
+        }
+        wait(for: [ready], timeout: 45)
+        XCTAssertEqual(store.search("Private booking").map(\.id), [original.id])
+        let combined = try store.clipTogether([caption, original])
+        store.togglePin(combined.id)
+        store.clearUnpinned()
+        XCTAssertEqual(store.imageTextStatus(for: original.id), .unavailable)
+        XCTAssertEqual(store.imageTextStatus(for: combined.id), .unavailable)
+        XCTAssertTrue(store.search("Private booking").isEmpty)
+        XCTAssertEqual(store.imageData(for: try XCTUnwrap(combined.parts?.last)), bytes)
+        let json = try String(contentsOf: directory.appendingPathComponent("history.json"), encoding: .utf8)
+        XCTAssertFalse(json.contains("Private booking"))
+        XCTAssertEqual(combined.text, caption.text)
+    }
+
     func testClearedOrEvictedRequestsCannotRepopulateTheIndex() throws {
         let store = HistoryStore(directory: directory, maxItems: 1)
         let done = expectation(description: "Only the retained image publishes its result")

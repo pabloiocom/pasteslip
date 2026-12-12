@@ -93,7 +93,7 @@ final class StatusItemController: NSObject {
     }
 
     @objc private func clearUnpinnedHistory() {
-        store.clearUnpinned()
+        if !store.clearUnpinned() { popup.showDeletionFailure() }
     }
 
     @objc private func clearAllHistory() {

@@ -221,7 +221,7 @@ final class PopupController: NSObject {
         selectionBar.isHidden = true
         selectionBar.translatesAutoresizingMaskIntoConstraints = false
         selectionBar.stopCombining = { [weak self] in self?.toggleCombineMode() }
-        selectionBar.performPaste = { [weak self] in self?.pasteMarkedItems() }
+        selectionBar.clipTogether = { [weak self] in self?.clipMarkedItemsTogether() }
         selectionBar.remove = { [weak self] id in self?.mark(id) }
         effect.addSubview(selectionBar)
         selectionBarHeight = selectionBar.heightAnchor.constraint(equalToConstant: 0)
@@ -371,7 +371,7 @@ final class PopupController: NSObject {
 
     private func height(of row: Row) -> CGFloat {
         switch row {
-        case .item(let item, _): return item.kind == .image ? standardRowHeight + 28 : standardRowHeight
+        case .item(let item, _): return item.kind == .image || item.kind == .combined ? standardRowHeight + 28 : standardRowHeight
         case .empty: return 36
         }
     }
@@ -594,7 +594,7 @@ final class PopupController: NSObject {
 
     func chooseSelected() {
         if combining {
-            pasteMarkedItems()
+            clipMarkedItemsTogether()
         } else if let item = selectedItem {
             choose(item: item)
         }
@@ -683,7 +683,11 @@ final class PopupController: NSObject {
         let pane = activePane
         let previousRow = table(for: pane).selectedRow
         guard let item = selectedItem else { return }
-        store.delete(item.id)
+        guard store.delete(item.id) else {
+            showDeletionFailure()
+            restorePanel(keeping: item.id)
+            return
+        }
         thumbCache[item.id] = nil
         previewCache[item.id] = nil
         rebuildRows(query: searchField.stringValue)
@@ -714,6 +718,13 @@ final class PopupController: NSObject {
         preferences.show()
     }
 
+    func showDeletionFailure() {
+        let alert = NSAlert()
+        alert.messageText = "Couldn’t delete clips"
+        alert.informativeText = "Your history is unchanged. Check available disk space and try again."
+        alert.runModal()
+    }
+
     @objc func confirmClearAll() {
         hide()
         NSApp.activate(ignoringOtherApps: true)
@@ -726,7 +737,7 @@ final class PopupController: NSObject {
         let clearButton = alert.addButton(withTitle: "Clear All")
         clearButton.hasDestructiveAction = true
         if alert.runModal() == .alertSecondButtonReturn {
-            store.clearAll()
+            guard store.clearAll() else { return showDeletionFailure() }
             thumbCache.removeAll()
             previewCache.removeAll()
         }
@@ -791,7 +802,7 @@ final class PopupController: NSObject {
         switch item.kind {
         case .image: return store.imageURL(for: item)
         case .file: return item.previewableFilePath.map { URL(fileURLWithPath: $0) }
-        case .text: return nil
+        case .text, .combined: return nil
         }
     }
 
@@ -866,7 +877,7 @@ final class PopupController: NSObject {
             return ClipItem.previewCaption(title: "\(name)  ·  \(pixels)",
                                            bytes: bytes,
                                            sourceApp: item.sourceApp)
-        case .text:
+        case .text, .combined:
             return ""
         }
     }
@@ -959,13 +970,28 @@ extension PopupController: NSTableViewDataSource, NSTableViewDelegate {
             var detail: String?
             if item.kind == .image {
                 if let text {
-                    detail = store.recognizedLine(for: item.id, matching: query) ?? ClipItem.collapse(String(text.prefix(180)))
+                    // Keep separate lines of a screenshot legible in a single-row preview.
+                    detail = store.recognizedLine(for: item.id, matching: query)
+                        ?? String(text.prefix(180).prefix(while: { !$0.isNewline }))
                 } else if store.imageTextStatus(for: item.id) == .pending {
                     detail = "Reading text…"
                 }
             }
-            cell.configure(item: item, title: item.preview, subtitle: detail,
-                           shortcut: combining ? nil : shortcut, image: thumbnail(for: item),
+            var title = item.preview
+            var imageItem = item
+            if let parts = item.parts {
+                title = "\(parts.count) clips together"
+                imageItem = parts.first(where: { $0.kind == .image }) ?? item
+                // The thumbnail already identifies the image. Reserve the subtitle for
+                // the selected text and keep the full sequence in the row's tooltip.
+                if imageItem.kind == .image, !item.text.isEmpty {
+                    detail = ClipItem.collapse(String(item.text.prefix(200)).replacingOccurrences(of: "\n", with: "  ·  "))
+                } else {
+                    detail = item.preview
+                }
+            }
+            cell.configure(item: item, title: title, subtitle: detail,
+                           shortcut: combining ? nil : shortcut, image: thumbnail(for: imageItem),
                            combining: combining, number: selection.ids.firstIndex(of: item.id).map { $0 + 1 },
                            hasText: text != nil)
             cell.edit = { [weak self] in self?.editImage(item) }
@@ -1004,7 +1030,10 @@ extension PopupController: NSSearchFieldDelegate {
             moveSelection(by: -1)
             return true
         case #selector(NSResponder.insertNewline(_:)):
-            chooseSelected()
+            // Holding Return to join clips must never paste the new row.
+            if NSApp.currentEvent?.type != .keyDown || NSApp.currentEvent?.isARepeat != true {
+                chooseSelected()
+            }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             if !searchField.stringValue.isEmpty {
@@ -1045,7 +1074,7 @@ extension PopupController {
     private func updateSelectionBar() {
         let shortcut = ShortcutSettings.shared.display(for: .markItem)
         combineButton.toolTip = combining ? "Cancel selection" : "Select multiple clips  \(shortcut)"
-        combineButton.contentTintColor = combining ? .systemGreen : .secondaryLabelColor
+        combineButton.contentTintColor = combining ? PopupAppearance.selectionColor : .secondaryLabelColor
         combineButton.setAccessibilityValue(combining ? "On" : "Off")
         selectionBar.isHidden = !combining
         selectionBarHeight.constant = combining ? 41 : 0
@@ -1066,7 +1095,7 @@ extension PopupController {
     private func mark(_ id: UUID) {
         guard let item = store.items.first(where: { $0.id == id }) else { return }
         if let firstID = selection.ids.first, let first = store.items.first(where: { $0.id == firstID }),
-           (first.kind == .file) != (item.kind == .file) {
+           (first.flattened.first?.kind == .file) != (item.flattened.first?.kind == .file) {
             showFailure(CombinedPaste.Failure.mixedFiles)
             return
         }
@@ -1076,14 +1105,31 @@ extension PopupController {
         panel.makeFirstResponder(searchField)
     }
 
-    private func pasteMarkedItems() {
+    private func clipMarkedItemsTogether() {
         let clips = selection.items(in: store.items)
-        guard !clips.isEmpty, clips.count == selection.ids.count else {
+        guard clips.count >= 2, clips.count == selection.ids.count else {
             NSSound.beep()
             reloadIfVisible()
             return
         }
-        paste(clips)
+        do {
+            // Validate rich data first. A failed save leaves the selection and
+            // the clipboard intact. A failed copy still leaves a usable row.
+            let prepared = try CombinedPaste(items: clips, store: store)
+            let result = try store.clipTogether(clips)
+            combining = false
+            selection = ClipSelection()
+            searchField.stringValue = ""
+            refilter("", keeping: result.id)
+            panel.makeFirstResponder(searchField)
+            do {
+                try paster.copy(prepared)
+            } catch {
+                showFailure(NSError(domain: "PasteSlip", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "Saved in history. Select the new clip to retry copying it."
+                ]))
+            }
+        } catch { showFailure(error) }
     }
 
     private func paste(_ clips: [ClipItem]) {

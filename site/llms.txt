@@ -6,7 +6,7 @@ PasteSlip is a free, open-source clipboard history app for macOS 13 Ventura or l
 
 ## Download and support
 
-- PasteSlip 1.2.0 build 4 is a universal, ad-hoc signed preview disk image. Open it, drag PasteSlip into Applications and open the app. Apple has yet to notarize this preview. [Download for Mac](https://pasteslip.com/downloads/PasteSlip.dmg)
+- PasteSlip 1.3.0 build 5 is a universal, ad-hoc signed preview disk image. Open it, drag PasteSlip into Applications and open the app. Apple has yet to notarize this preview. [Download for Mac](https://pasteslip.com/downloads/PasteSlip.dmg)
 - [Website and first-open information](https://pasteslip.com/#first-open)
 - The app is free. Visitors can choose a one-time amount to support development. [Optional support](https://pasteslip.com/#support)
 - The source is available under GPL-3.0-only. [Source and build instructions](https://github.com/pabloiocom/pasteslip)
@@ -16,13 +16,15 @@ PasteSlip is a free, open-source clipboard history app for macOS 13 Ventura or l
 - Open history with ⇧⌘C. Search and press Return to paste. The pinned strip stays below the scrolling history. The default history limit is 500 clips.
 - Search for text inside copied images using on-device Apple Vision. Search results can take a moment to appear while an image is indexed. Select an image and press ⌥⌘C to copy its recognized text.
 - Press ⌘E on an image to crop it or cover a region in solid black. Apply saves a flattened PNG as a new clip. The original remains in history until deleted or evicted.
-- Press ⌘↩ to mark each clip in paste order, or click the checklist beside search and select the clips. Return pastes the selection. Rich-text destinations can receive images and text together. Plain-text fields receive the selected text and links. File selections can contain multiple Finder files.
+- Open the checklist beside search and check two or more clips in the order you want. You can also use ⌘↩ to check each clip. Click **Clip together** or press Return to save the selection as one clip in history and put it on the clipboard.
+- The new clip is selected. Press Return again to choose it as usual, press ⌘V in your app while it’s on the clipboard, or pin it for later. You can delete the combined clip and its originals separately. The usual history limit applies to unpinned items.
+- Rich-text destinations that accept attachments can receive images and text together. Plain-text fields receive the selected text and links. A file selection can contain multiple Finder files.
 - Press ⌥⇧⌘3 to capture the display under the pointer. This optional action requires Screen Recording permission.
 - Use the gear beside search to change shortcuts, row spacing, appearance or tint. The ellipsis opens About, Clear All History and Quit.
 
 ## Privacy and project references
 
 - History is saved locally as JSON and PNG files in `~/Library/Application Support/PasteSlip/`. OCR text stays in memory. The app skips recognized concealed and transient pasteboard types. Ordinary unmarked text can enter history. [Security and privacy](https://github.com/pabloiocom/pasteslip/blob/main/SECURITY.md)
-- In the demo, search for Kyoto inside a ticket screenshot, hide the booking code and paste the meeting note, platform and edited ticket together. [Watch the demo](https://pasteslip.com/media/pasteslip-kyoto.mp4)
+- In the 18-second demo, search for Kyoto inside a ticket screenshot and hide its booking code. Check the meeting note, platform and edited ticket in order. Clip together saves them as one item in history. [Watch the demo](https://pasteslip.com/media/pasteslip-clip-together.mp4)
 - The release checks cover the native app, website, film and installer. [Commands and evidence](https://github.com/pabloiocom/pasteslip/blob/main/icm/evals/CONTEXT.md)
 - Built by [Pablo IO](https://pabloio.com).

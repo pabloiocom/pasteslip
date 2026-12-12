@@ -15,8 +15,7 @@ public final class HistoryStore {
     public var maxItems: Int {
         didSet {
             guard maxItems != oldValue else { return }
-            trim()
-            save()
+            trimAndSave()
         }
     }
 
@@ -79,12 +78,102 @@ public final class HistoryStore {
         }
         items.append(item)
         resort()
-        trim()
-        save()
+        trimAndSave()
         if items.contains(where: { $0.id == item.id }) {
             enqueueImageText(for: item, recentlyCopied: true)
         }
         return item
+    }
+
+    /// Save a reusable clip in selection order without changing its sources.
+    /// Resolve IDs again because the popup's copies may predate a deletion or a pin change.
+    @discardableResult
+    public func clipTogether(_ selection: [ClipItem]) throws -> ClipItem {
+        let ids = Set(selection.map(\.id))
+        guard selection.count >= 2, ids.count == selection.count else { throw CombinedClipError.invalidSelection }
+        let current = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let rows = selection.compactMap { current[$0.id] }
+        guard rows.count == selection.count else { throw CombinedClipError.invalidSelection }
+        let date = max(Date(), items.first?.lastUsedAt ?? .distantPast)
+        let content = try combinedContent(rows, at: date)
+        var result: ClipItem
+        var candidate = items
+        if let index = candidate.firstIndex(where: { $0.kind == .combined && $0.contentHash == content.contentHash }) {
+            result = candidate.remove(at: index)
+            result.lastUsedAt = date
+        } else {
+            result = content
+        }
+        // The newest unpinned row wins a tie, including after an ISO-8601 round trip.
+        candidate = Self.ordered([result] + candidate)
+        let evicted = evictions(from: candidate, keeping: ids.union([result.id]))
+        let discarded = Set(evicted.map(\.id))
+        let retained = candidate.filter { !discarded.contains($0.id) }
+        guard retained.count <= max(maxItems, retained.filter(\.pinned).count + 1) else {
+            throw CombinedClipError.historyFull
+        }
+        try writeSnapshot(retained)
+        items = retained
+        releaseImages(of: evicted)
+        return result
+    }
+
+    private enum CombinedClipError: LocalizedError {
+        case invalidSelection, mixedFiles, tooLarge, missingImage, historyFull
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidSelection: return "Select two or more clips still in history."
+            case .mixedFiles: return "Select files together, or combine text and images."
+            case .tooLarge: return "Select fewer clips to keep the combined clip under 40 MB."
+            case .missingImage: return "An image is unavailable. Select it again."
+            case .historyFull: return "Increase the history limit or remove another item to keep the original clips."
+            }
+        }
+    }
+
+    /// Only payloads cross the snapshot boundary. No app names, pins, shortcuts,
+    /// image labels or OCR. Image bytes stay in their immutable files.
+    private func combinedContent(_ rows: [ClipItem], at date: Date) throws -> ClipItem {
+        var parts: [ClipItem] = []
+        var bytes = 0
+        let files = rows.first?.flattened.first?.kind == .file
+        for row in rows {
+            for item in row.flattened {
+                guard (item.kind == .file) == files else { throw CombinedClipError.mixedFiles }
+                let count: Int
+                let hash: String
+                switch item.kind {
+                case .combined:
+                    throw CombinedClipError.invalidSelection
+                case .image:
+                    guard let (url, size) = imageFile(for: item) else { throw CombinedClipError.missingImage }
+                    guard size <= ClipItem.maxCombinedBytes - bytes else { throw CombinedClipError.tooLarge }
+                    guard let data = try? Data(contentsOf: url), data.count == size,
+                          ClipboardImage.pixelSize(of: data) != nil, ClipItem.hash(of: data) == item.contentHash
+                    else { throw CombinedClipError.missingImage }
+                    count = size
+                    hash = item.contentHash
+                case .file, .text:
+                    guard !item.text.isEmpty else { throw CombinedClipError.invalidSelection }
+                    count = item.text.utf8.count
+                    guard count <= ClipItem.maxCombinedBytes - bytes else { throw CombinedClipError.tooLarge }
+                    hash = ClipItem.hash(of: item.kind.rawValue + ":" + item.text)
+                }
+                if !parts.isEmpty { bytes += 1 } // newline between ordered parts
+                bytes += count
+                guard bytes <= ClipItem.maxCombinedBytes else { throw CombinedClipError.tooLarge }
+                parts.append(ClipItem(id: item.id, kind: item.kind, text: item.kind == .image ? "" : item.text,
+                                      imageFilename: item.kind == .image ? item.imageFilename : nil,
+                                      contentHash: hash, createdAt: date, lastUsedAt: date, byteSize: count))
+            }
+        }
+        let plain = parts.filter { $0.kind != .image }.map(\.text).joined(separator: "\n")
+        // Each digest has a fixed length. Preserve both part boundaries and order,
+        // even when different selections produce the same plain text.
+        let hash = ClipItem.hash(of: "combined:" + parts.map(\.contentHash).joined())
+        return ClipItem(kind: .combined, text: plain, label: "\(parts.count) clips", contentHash: hash,
+                        createdAt: date, lastUsedAt: date, byteSize: bytes, parts: parts)
     }
 
     /// Save a flattened editor export as its own image. The source and its
@@ -122,7 +211,7 @@ public final class HistoryStore {
             throw error
         }
         items = retained
-        for item in evicted { removeImageFile(of: item) }
+        releaseImages(of: evicted)
         enqueueImageText(for: item, recentlyCopied: true)
         return item
     }
@@ -188,23 +277,32 @@ public final class HistoryStore {
         items.first { $0.shortcutLetter == letter.lowercased() }
     }
 
-    public func delete(_ id: UUID) {
-        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
-        removeImageFile(of: items[idx])
-        items.remove(at: idx)
-        save()
+    @discardableResult
+    public func delete(_ id: UUID) -> Bool {
+        removeClips { $0.id == id }
     }
 
-    public func clearUnpinned() {
-        for item in items where !item.pinned { removeImageFile(of: item) }
-        items.removeAll { !$0.pinned }
-        save()
+    @discardableResult
+    public func clearUnpinned() -> Bool {
+        removeClips { !$0.pinned }
     }
 
-    public func clearAll() {
-        for item in items { removeImageFile(of: item) }
-        items.removeAll()
-        save()
+    @discardableResult
+    public func clearAll() -> Bool {
+        removeClips { _ in true }
+    }
+
+    /// Keep the visible history, OCR and shared images intact until the
+    /// requested deletion has committed to disk.
+    private func removeClips(where shouldRemove: (ClipItem) -> Bool) -> Bool {
+        let removed = items.filter(shouldRemove)
+        let retained = items.filter { !shouldRemove($0) }
+        do {
+            try writeSnapshot(retained)
+        } catch { return false }
+        items = retained
+        releaseImages(of: removed)
+        return true
     }
 
     // MARK: - Search
@@ -278,13 +376,9 @@ public final class HistoryStore {
         guard let data = try? Data(contentsOf: historyFile) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let snapshot = try? decoder.decode(Snapshot.self, from: data) else { return }
+        guard let snapshot = try? decoder.decode(Snapshot.self, from: data), snapshot.version == 1 else { return }
         imageTextIndex?.clear()
-        items = snapshot.items.filter { item in
-            guard item.kind == .image else { return true }
-            guard let name = item.imageFilename else { return false }
-            return FileManager.default.fileExists(atPath: imagesDirectory.appendingPathComponent(name).path)
-        }
+        items = snapshot.items.filter(isUsable)
         // Histories written before shortcut letters existed, or whose letter
         // has since become reserved: give every pinned item a valid ⇧⌘<letter>.
         for idx in items.indices where items[idx].pinned {
@@ -294,8 +388,35 @@ public final class HistoryStore {
             }
         }
         resort()
-        trim()
+        let needsRepair = items.count != snapshot.items.count || items.count > maxItems
+        if !needsRepair || trimAndSave() { removeOrphanedImages() }
         for item in items { enqueueImageText(for: item, recentlyCopied: false) }
+    }
+
+    /// Never silently drop one member and paste a partial clip. Older standalone
+    /// image records only require an existing file, as before.
+    private func isUsable(_ item: ClipItem) -> Bool {
+        switch item.kind {
+        case .file, .text: return true
+        case .image: return imageURL(for: item) != nil
+        case .combined:
+            guard let parts = item.parts, parts.count >= 2 else { return false }
+            let files = parts[0].kind == .file
+            var bytes = parts.count - 1
+            for part in parts {
+                guard part.kind != .combined, (part.kind == .file) == files,
+                      part.byteSize > 0, part.byteSize <= ClipItem.maxCombinedBytes - bytes,
+                      !part.pinned, part.sourceApp == nil, part.shortcutLetter == nil, part.label == nil
+                else { return false }
+                if part.kind == .image {
+                    guard part.text.isEmpty, imageFile(for: part)?.size == part.byteSize else { return false }
+                } else if part.imageFilename != nil || part.text.utf8.count != part.byteSize {
+                    return false
+                }
+                bytes += part.byteSize
+            }
+            return bytes == item.byteSize && item.text == parts.filter { $0.kind != .image }.map(\.text).joined(separator: "\n")
+        }
     }
 
     public func save() { try? writeSnapshot(items) }
@@ -309,13 +430,26 @@ public final class HistoryStore {
     }
 
     public func imageData(for item: ClipItem) -> Data? {
-        guard item.kind == .image, let name = item.imageFilename else { return nil }
-        return try? Data(contentsOf: imagesDirectory.appendingPathComponent(name))
+        guard let url = imageURL(for: item) else { return nil }
+        return try? Data(contentsOf: url)
     }
 
     public func imageURL(for item: ClipItem) -> URL? {
-        guard item.kind == .image, let name = item.imageFilename else { return nil }
-        return imagesDirectory.appendingPathComponent(name)
+        imageFile(for: item)?.url
+    }
+
+    private func imageFile(for item: ClipItem) -> (url: URL, size: Int)? {
+        guard item.kind == .image, let name = item.imageFilename,
+              name.hasSuffix(".png"), !name.contains("/") else { return nil }
+        let url = imagesDirectory.appendingPathComponent(name)
+        guard let size = imageSize(at: url) else { return nil }
+        return (url, size)
+    }
+
+    private func imageSize(at url: URL) -> Int? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              attributes[.type] as? FileAttributeType == .typeRegular else { return nil }
+        return attributes[.size] as? Int
     }
 
     // MARK: - Internals
@@ -339,17 +473,59 @@ public final class HistoryStore {
             .prefix(ordered.count - maxItems))
     }
 
-    private func trim() {
+    @discardableResult
+    private func trimAndSave() -> Bool {
         let evicted = evictions(from: items)
-        guard !evicted.isEmpty else { return }
-        let ids = Set(evicted.map(\.id))
-        items.removeAll { ids.contains($0.id) }
-        for item in evicted { removeImageFile(of: item) }
+        if !evicted.isEmpty {
+            let ids = Set(evicted.map(\.id))
+            items.removeAll { ids.contains($0.id) }
+        }
+        return saveAndRelease(evicted)
     }
 
-    private func removeImageFile(of item: ClipItem) {
-        guard item.kind == .image, let name = item.imageFilename else { return }
-        imageTextIndex?.remove(item.id)
-        try? FileManager.default.removeItem(at: imagesDirectory.appendingPathComponent(name))
+    @discardableResult
+    private func saveAndRelease(_ removed: [ClipItem]) -> Bool {
+        do {
+            try writeSnapshot(items)
+            releaseImages(of: removed)
+            return true
+        } catch {
+            // The on-disk snapshot still owns its images. Discard in-memory OCR only.
+            for item in removed { imageTextIndex?.remove(item.id) }
+            return false
+        }
+    }
+
+    private var referencedImages: Set<String> {
+        Set(items.lazy.flatMap(\.flattened).compactMap(\.imageFilename))
+    }
+
+    private func releaseImages(of removed: [ClipItem]) {
+        guard !removed.isEmpty else { return }
+        let retained = referencedImages
+        for item in removed {
+            imageTextIndex?.remove(item.id)
+            for part in item.flattened {
+                guard let name = part.imageFilename, !retained.contains(name),
+                      let url = imageURL(for: part) else { continue }
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+    }
+
+    /// A crash between committing history and unlinking an image can leave an
+    /// orphan. Only store-generated regular files are eligible for cleanup.
+    private func removeOrphanedImages() {
+        let manager = FileManager.default
+        guard let attributes = try? manager.attributesOfItem(atPath: imagesDirectory.path),
+              attributes[.type] as? FileAttributeType == .typeDirectory,
+              let files = try? manager.contentsOfDirectory(at: imagesDirectory, includingPropertiesForKeys: nil)
+        else { return }
+        let retained = referencedImages
+        for url in files where url.pathExtension == "png" && !retained.contains(url.lastPathComponent) {
+            guard UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
+                  imageSize(at: url) != nil else { continue }
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 }

@@ -23,7 +23,11 @@ Apple Vision reads text in stored image clips locally. PasteSlip keeps the recog
 
 **Apply** in the screenshot editor creates a separate PNG. Cropping discards pixels outside the selected area in that copy, and redaction replaces covered pixels with opaque black. PasteSlip encodes the resulting pixels into a new image. The original clip remains available in history until it is deleted or evicted. To share the redaction, select **Edited screenshot**. To remove the source from PasteSlip, delete the original clip separately. [Screenshot rendering](Sources/PasteSlipCore/ScreenshotEdits.swift)
 
-When you paste several clips together, rich-text and HTML destinations can receive the selected images and text in order. The plain-text representation includes only the selected text clips. The image’s search index stays in PasteSlip. [Combined paste formats](Sources/PasteSlip/CombinedPaste.swift)
+## Clip together
+
+**Clip together** saves an ordered copy in your local history and puts it on the clipboard without sending a paste command. Deleting a source clip leaves the combined copy available, and deleting the combined clip leaves its sources available. To remove a detail from history, delete every clip that contains it, including pins. Shared image files remain until you remove the last saved copy that uses them. Finder clips store paths to the files.
+
+When you paste the saved clip, rich-text and HTML destinations can receive the selected images and text in order. The plain-text representation includes only the selected text clips. The image’s search index stays in PasteSlip. [Combined paste formats](Sources/PasteSlip/CombinedPaste.swift)
 
 ## macOS permissions
 

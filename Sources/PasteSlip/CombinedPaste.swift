@@ -20,8 +20,12 @@ struct CombinedPaste {
 
     let objects: [NSPasteboardWriting]
 
-    init(items: [ClipItem], store: HistoryStore) throws {
+    init(items selection: [ClipItem], store: HistoryStore) throws {
+        let items = selection.flatMap(\.flattened)
         guard !items.isEmpty else { throw Failure.writeFailed }
+        let limit = ClipItem.maxCombinedBytes
+        let size = items.reduce(Double(items.count - 1)) { $0 + Double($1.byteSize) }
+        guard size <= Double(limit) else { throw Failure.tooLarge }
         if items.contains(where: { $0.kind == .file }) {
             guard items.allSatisfy({ $0.kind == .file }) else { throw Failure.mixedFiles }
             let urls = items.flatMap { $0.text.split(separator: "\n") }.map { NSURL(fileURLWithPath: String($0)) }
@@ -30,8 +34,6 @@ struct CombinedPaste {
             return
         }
 
-        let limit = 40_000_000
-        guard items.reduce(0.0, { $0 + Double($1.byteSize) }) <= Double(limit) else { throw Failure.tooLarge }
         let plain = items.filter { $0.kind == .text }.map(\.text).joined(separator: "\n")
         guard items.contains(where: { $0.kind == .image }) else {
             objects = [plain as NSString]
@@ -52,7 +54,8 @@ struct CombinedPaste {
                 html.append(safeText)
                 continue
             }
-            guard let png = store.imageData(for: item), ClipboardImage.pixelSize(of: png) != nil
+            guard let png = store.imageData(for: item), ClipboardImage.pixelSize(of: png) != nil,
+                  ClipItem.hash(of: png) == item.contentHash
             else { throw Failure.missingImage }
             bytes += png.count
             guard bytes <= limit else { throw Failure.tooLarge }

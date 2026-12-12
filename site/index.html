@@ -4,30 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PasteSlip | Clipboard history for your Mac</title>
-  <meta name="description" content="Find a link you copied yesterday, search for words in a screenshot, or paste several clips together. Free, open source and local to your Mac.">
+  <meta name="description" content="Find a link you copied yesterday, search for words in a screenshot, or save several clips as one to paste again. Free, open source and local to your Mac.">
   <meta name="theme-color" content="#46DCA8">
   <link rel="canonical" href="https://pasteslip.com/">
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://pasteslip.com/">
   <meta property="og:title" content="PasteSlip | Clipboard history for your Mac">
-  <meta property="og:description" content="Find the links, text and photos you copied earlier. Your clipboard history stays on your Mac.">
-  <meta property="og:image" content="https://pasteslip.com/media/pasteslip-kyoto.jpg">
+  <meta property="og:description" content="Find earlier copies and save a note, a link and a screenshot as one clip. Your clipboard history stays on your Mac.">
+  <meta property="og:image" content="https://pasteslip.com/media/pasteslip-clip-together.jpg">
   <meta property="og:image:alt" content="PasteSlip with a meeting time, a station platform and a Kyoto train ticket selected in order">
-  <link rel="stylesheet" href="/styles.css?v=kyoto">
-  <script src="/app.js?v=kyoto" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=1.3.0-5">
+  <script src="/app.js?v=1.3.0-5" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "PasteSlip",
     "applicationCategory": "UtilitiesApplication",
-    "softwareVersion": "1.2.0",
+    "softwareVersion": "1.3.0",
     "operatingSystem": "macOS 13 or later",
     "url": "https://pasteslip.com/",
     "downloadUrl": "https://pasteslip.com/downloads/PasteSlip.dmg",
     "image": "https://pasteslip.com/icon-256.png",
-    "description": "Search text in copied images, redact screenshots and paste several clips together in order. Works offline on your Mac.",
+    "description": "Search text in copied images, redact screenshots and save clips in your chosen order as one reusable item. Works offline on your Mac.",
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     "softwareRequirements": "macOS 13 (Ventura) or later, Apple silicon or Intel",
     "author": {
@@ -55,16 +55,16 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <h1 id="hero-title">Copy it once.<br>Paste it <em>again.</em></h1>
-        <p class="intro">Find yesterday’s link. Search inside a screenshot. Paste both with a note, in the order you choose. Your history stays on your Mac.</p>
-        <a class="download" href="/downloads/PasteSlip.dmg?v=1.2.0-4" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download for Mac</a>
+        <p class="intro">Find yesterday’s link. Search inside a screenshot. Save both with a note as one clip you can paste again. Your history stays on your Mac.</p>
+        <a class="download" href="/downloads/PasteSlip.dmg?v=1.3.0-5" download="PasteSlip.dmg"><svg aria-hidden="true"><use href="/icons.svg#download"/></svg>Download for Mac</a>
         <p class="compatibility">Free preview · macOS 13+ · Apple silicon &amp; Intel</p>
         <a class="preview-help" href="#first-open">First time opening PasteSlip?</a>
       </div>
       <figure class="demo" aria-label="PasteSlip product demo">
         <video id="demo" width="1500" height="1080" controls muted playsinline loop preload="metadata"
-               poster="/media/pasteslip-kyoto.jpg" aria-label="Find a Kyoto ticket and paste three clips together" aria-describedby="demo-description">
-          <source src="/media/pasteslip-kyoto.mp4" type="video/mp4">
-          <a href="/media/pasteslip-kyoto.mp4">Watch the PasteSlip demo</a>
+               poster="/media/pasteslip-clip-together.jpg" aria-label="Find a Kyoto ticket and save three clips as one" aria-describedby="demo-description">
+          <source src="/media/pasteslip-clip-together.mp4" type="video/mp4">
+          <a href="/media/pasteslip-clip-together.mp4">Watch the PasteSlip demo</a>
         </video>
         <figcaption class="player" hidden>
           <button class="demo-toggle" type="button" aria-controls="demo" aria-label="Play demo"></button>
@@ -81,7 +81,7 @@
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
           </button>
         </figcaption>
-        <p id="demo-description" hidden>Typing Kyoto finds the word inside a ticket screenshot copied earlier. Crop the ticket and cover the booking code. Select the meeting note, the platform and the edited ticket, then press Paste 3 clips. The optional soundtrack has music and sound effects, with no speech.</p>
+        <p id="demo-description" hidden>In this 18-second demo, searching for Kyoto finds a train ticket. Crop the ticket and cover the booking code. Check the meeting note, the platform and the edited ticket in order. Click Clip together. The saved clip appears in history. The optional soundtrack has music and sound effects, with no speech.</p>
       </figure>
     </section>
     <section class="comparison" id="compare" aria-labelledby="compare-title">
@@ -90,13 +90,13 @@
         <thead>
           <tr>
             <th scope="col">In clipboard history</th>
-            <th scope="col">PasteSlip<small>1.2.0</small></th>
+            <th scope="col">PasteSlip<small>1.3.0</small></th>
             <th scope="col">Maccy<small>2.8</small></th>
             <th scope="col">macOS<small>Spotlight</small></th>
           </tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Paste several clips in your chosen order</th><td><span class="yes" role="img" aria-label="Yes">✓</span></td><td><span class="dash" role="img" aria-label="Not verified">–</span></td><td><span class="dash" role="img" aria-label="Not verified">–</span></td></tr>
+          <tr><th scope="row">Save several clips as one in your chosen order</th><td><span class="yes" role="img" aria-label="Yes">✓</span></td><td><span class="dash" role="img" aria-label="Not verified">–</span></td><td><span class="dash" role="img" aria-label="Not verified">–</span></td></tr>
           <tr><th scope="row">Crop and redact a screenshot</th><td><span class="yes" role="img" aria-label="Yes">✓</span></td><td><span class="dash" role="img" aria-label="Not verified">–</span></td><td><span class="dash" role="img" aria-label="Not verified">–</span></td></tr>
           <tr><th scope="row">Capture just the display under your pointer</th><td><span class="yes" role="img" aria-label="Yes">✓</span></td><td><span class="dash" role="img" aria-label="Not verified">–</span></td><td><span class="dash" role="img" aria-label="Not verified">–</span></td></tr>
           <tr><th scope="row">Find words inside copied images</th><td><span class="yes" role="img" aria-label="Yes">✓</span></td><td><span class="yes" role="img" aria-label="Yes">✓</span></td><td><span class="dash" role="img" aria-label="Not verified">–</span></td></tr>
@@ -110,8 +110,8 @@
         <summary>Sources and versions</summary>
         <p>Checks show built-in actions in each clipboard. Dashes mark actions we couldn’t verify in that version. macOS also offers image editing in Preview and screenshot file search in Spotlight.</p>
         <ul>
-          <li>PasteSlip 1.2.0 · <a href="https://github.com/pabloiocom/pasteslip/blob/main/README.md">Features and shortcuts</a> · <a href="https://github.com/pabloiocom/pasteslip/blob/main/Scripts/ClipboardCheck.swift">Combined paste test</a></li>
-          <li>Maccy 2.8 · <a href="https://github.com/p0deje/Maccy/tree/2.8.0#usage">Usage and requirements</a> · <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Observables/AppState.swift#L8-L13">Multiple selection</a> · <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Views/ItemEditorView.swift#L32-L45">Editing</a> · <a href="https://github.com/p0deje/Maccy/releases/tag/2.7.0">Image text</a></li>
+          <li>PasteSlip 1.3.0 · <a href="https://github.com/pabloiocom/pasteslip/blob/main/README.md">Features and shortcuts</a> · <a href="https://github.com/pabloiocom/pasteslip/blob/main/Scripts/ClipboardCheck.swift">Clip together test</a></li>
+          <li>Maccy 2.8 · <a href="https://github.com/p0deje/Maccy/tree/2.8.0#usage">Usage and requirements</a> · <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Observables/AppState.swift#L8-L13">Multiple selection</a> · <a href="https://github.com/p0deje/Maccy/blob/2.8.0/Maccy/Views/ItemEditorView.swift#L32-L45">Editing</a> · <a href="https://github.com/p0deje/Maccy/releases/tag/2.4.0">Image search</a></li>
           <li>macOS · <a href="https://support.apple.com/en-us/guide/mac-help/mchl40d5b86b/27/mac/27">Clipboard history</a> · <a href="https://support.apple.com/en-us/102646">Screenshot shortcuts</a> · <a href="https://www.apple.com/os/pdf/All_New_Features_macOS_Tahoe_Sept_2025.pdf#page=6">Search screenshot files</a></li>
         </ul>
       </details>
@@ -122,7 +122,7 @@
         <dl class="key-list">
           <div><dt>Open clipboard history</dt><dd aria-label="Shift Command C"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
           <div><dt>Select or deselect a clip</dt><dd aria-label="Command Return"><kbd>⌘</kbd><kbd>↩</kbd></dd></div>
-          <div><dt>Paste selection</dt><dd aria-label="Return"><kbd>↩</kbd></dd></div>
+          <div><dt>Clip together (two or more checked)</dt><dd aria-label="Return"><kbd>↩</kbd></dd></div>
           <div><dt>Crop or redact an image</dt><dd aria-label="Command E"><kbd>⌘</kbd><kbd>E</kbd></dd></div>
           <div><dt>Copy text from an image</dt><dd aria-label="Option Command C"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
           <div><dt>Capture the display under the pointer</dt><dd aria-label="Option Shift Command 3"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>3</kbd></dd></div>
@@ -132,13 +132,14 @@
       <section id="install" aria-labelledby="install-title">
         <h2 id="install-title">Install on Mac</h2>
         <ol>
-          <li>Open the <a href="/downloads/PasteSlip.dmg?v=1.2.0-4" download="PasteSlip.dmg">PasteSlip 1.2.0 disk image</a>.</li>
+          <li>Open the <a href="/downloads/PasteSlip.dmg?v=1.3.0-5" download="PasteSlip.dmg">PasteSlip 1.3.0 disk image</a>.</li>
           <li>Drag PasteSlip into Applications and open it.</li>
-          <li>Copy a few things. Press ⇧⌘C, click the checklist, then pick clips in order and press Return.</li>
+          <li>Copy a few things. Press ⇧⌘C and click the checklist beside search. Pick two or more clips in order, then click <strong>Clip together</strong> or press Return.</li>
+          <li>Your new clip is in history and on the clipboard. Pin it for later, press Return again to choose it, or close the popup and paste with ⌘V.</li>
         </ol>
         <p id="first-open" class="note">Apple hasn’t notarized this preview yet. If macOS blocks first launch, follow <a href="https://support.apple.com/en-us/102445">Apple’s first-open instructions</a>.</p>
         <details><summary>Privacy and permissions</summary>
-          <p>History stays on this Mac as JSON and PNG files. PasteSlip reads image text on-device. Edits create a new copy. Delete the original separately if you no longer need it.</p>
+          <p>History stays on this Mac as JSON and PNG files. PasteSlip reads image text on-device. Edits create a new copy. You can delete an edited or combined clip and its originals separately. Unpinned clips follow your history limit.</p>
           <p>Allow pasteboard access to record copies. Accessibility lets PasteSlip paste directly. You can also press ⌘V yourself. Screen Recording is used only for the optional display capture shortcut.</p>
         </details>
       </section>

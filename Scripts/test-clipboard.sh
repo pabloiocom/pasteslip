@@ -8,6 +8,6 @@ swiftc -swift-version 5 -emit-library -emit-module -module-name PasteSlipCore \
     Sources/PasteSlipCore/*.swift -emit-module-path "$stage/PasteSlipCore.swiftmodule" \
     -o "$stage/libPasteSlipCore.dylib"
 swiftc -swift-version 5 -I "$stage" -L "$stage" -lPasteSlipCore \
-    Sources/PasteSlip/{Settings,ClipboardWatcher,CombinedPaste,Paster}.swift \
+    Sources/PasteSlip/{Settings,ClipboardWatcher,CombinedPaste,Paster,PopupAppearance,ShortcutSettings,MenuRowCell,SelectionBar}.swift \
     Scripts/ClipboardCheck.swift -o "$stage/check"
 "$stage/check"

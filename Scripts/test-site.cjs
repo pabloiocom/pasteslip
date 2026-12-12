@@ -40,6 +40,12 @@ async function exercise(browser, engine, url, width, height) {
   assert.equal(title.replace(/\s+/g, ' ').trim(), 'Copy it once. Paste it again.');
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow');
   const video = p.locator('#demo');
+  const description = await video.getAttribute('aria-describedby');
+  assert(description, 'Missing demo description');
+  const story = await p.locator('#' + description).textContent();
+  assert.match(story, /Kyoto[\s\S]*Clip together[\s\S]*history/i);
+  assert.match(await p.locator('#install').innerText(), /Clip together[\s\S]*clipboard/i);
+  assert.match(await p.locator('#shortcuts').innerText(), /Clip together/i);
   const toggle = p.locator('.demo-toggle');
   const sound = p.locator('.sound');
   const slider = p.getByRole('slider', { name: 'Demo position' });

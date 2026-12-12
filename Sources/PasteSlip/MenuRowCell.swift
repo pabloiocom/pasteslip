@@ -116,6 +116,7 @@ final class MenuRowCell: NSTableCellView {
             if combining { return "circle" }
             guard image == nil else { return nil }
             switch item.kind {
+            case .combined: return "square.stack"
             case .file: return "doc"
             case .image: return "photo"
             case .text:
@@ -124,7 +125,13 @@ final class MenuRowCell: NSTableCellView {
         }
         symbol.image = symbolName.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         symbol.isHidden = symbol.image == nil
-        toolTip = item.map { $0.kind == .text ? String($0.text.prefix(1500)) : $0.preview }
+        toolTip = item.map { clip in
+            if let parts = clip.parts {
+                let lines = parts.enumerated().map { "\($0.offset + 1).  \($0.element.preview.prefix(180))" }
+                return String(lines.joined(separator: "\n").prefix(1500))
+            }
+            return clip.kind == .text ? String(clip.text.prefix(1500)) : clip.preview
+        }
         edit = nil
         copyText = nil
     }
